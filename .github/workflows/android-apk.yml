@@ -1,0 +1,120 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      # مقدارهای زیر هنگام bundle جاوااسکریپت داخل برنامه قرار می‌گیرند (کلید عمومی‌اند، نه راز سروری)
+      ANDROID_PACKAGE: ${{ vars.ANDROID_PACKAGE }}
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+      EXPO_PUBLIC_BAZAAR_RSA_KEY: ${{ secrets.BAZAAR_RSA_KEY }}
+      TAPSELL_APP_KEY: ${{ secrets.TAPSELL_APP_KEY }}
+      EXPO_PUBLIC_TAPSELL_BANNER_ZONE: ${{ secrets.TAPSELL_BANNER_ZONE }}
+      EXPO_PUBLIC_TAPSELL_INTERSTITIAL_ZONE: ${{ secrets.TAPSELL_INTERSTITIAL_ZONE }}
+      EXPO_PUBLIC_PRIVACY_URL: ${{ vars.PRIVACY_URL }}
+      EXPO_PUBLIC_SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL }}
+      EXPO_PUBLIC_PRO_MONTHLY_PRICE: ${{ vars.PRO_MONTHLY_PRICE }}
+      EXPO_PUBLIC_PRO_YEARLY_PRICE: ${{ vars.PRO_YEARLY_PRICE }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Tests
+        run: npx vitest run
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Configure release signing (only when the keystore secret exists)
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload.jks
+          python3 - <<'PY'
+          import re
+          f = 'android/app/build.gradle'
+          s = open(f).read()
+          block = "android {\n    signingConfigs {\n        release {\n            storeFile file('upload.jks')\n            storePassword System.getenv('KEYSTORE_PASSWORD')\n            keyAlias System.getenv('KEY_ALIAS')\n            keyPassword System.getenv('KEY_PASSWORD')\n        }\n    }\n"
+          s = s.replace('android {\n', block, 1)
+          # فقط buildType release امضای release بگیرد (debug دست‌نخورده بماند)
+          s, n = re.subn(r'(release\s*\{[^}]*?)signingConfig signingConfigs\.debug', r'\1signingConfig signingConfigs.release', s, count=1, flags=re.S)
+          assert n == 1, 'release signingConfig line not found'
+          open(f, 'w').write(s)
+          PY
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/khodroyar-bazaar.apk
+          ls -lh out
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: khodroyar-apk
+          path: out/khodroyar-bazaar.apk
+
+      - name: Publish signed store APK
+        if: env.HAS_KEYSTORE == 'true' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: khodroyar-store-build
+          name: KhodroYar Store Build (signed)
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: out/khodroyar-bazaar.apk
+          body: APK امضاشده برای بارگذاری در کافه‌بازار.
+
+      - name: Publish unsigned test APK
+        if: env.HAS_KEYSTORE != 'true' && github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: khodroyar-test-build
+          name: KhodroYar Test Build (debug-signed)
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: out/khodroyar-bazaar.apk
+          body: فقط برای آزمایش؛ با کلید debug امضا شده و برای فروشگاه مناسب نیست.

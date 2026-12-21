@@ -1,0 +1,140 @@
+export type EntryKind = "expense" | "service";
+
+export type ReminderKind = "service" | "insurance" | "inspection" | "other";
+
+export type ReminderState = "overdue" | "soon" | "upcoming" | "done";
+
+export type DocumentKind = "insurance" | "registration" | "inspection" | "invoice" | "service" | "other";
+
+export interface Vehicle {
+  id: string;
+  name: string;
+  year?: number;
+  plate?: string;
+  currentKm: number;
+  createdAt: string;
+  updatedAt?: string;
+  sample?: boolean;
+}
+
+export interface VehicleEntry {
+  id: string;
+  vehicleId: string;
+  kind: EntryKind;
+  title: string;
+  category: string;
+  amount: number;
+  date: string;
+  odometer: number;
+  fuelLiters?: number;
+  fuelFull?: boolean;
+  note?: string;
+  updatedAt?: string;
+  sample?: boolean;
+}
+
+export interface VehicleReminder {
+  id: string;
+  vehicleId: string;
+  kind: ReminderKind;
+  title: string;
+  dueDate?: string;
+  dueKm?: number;
+  baseKm?: number;
+  done: boolean;
+  notificationId?: string;
+  documentId?: string;
+  kmNotified?: boolean;
+  updatedAt?: string;
+  sample?: boolean;
+}
+
+export interface VehicleDocument {
+  id: string;
+  vehicleId: string;
+  kind: DocumentKind;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  localUri: string;
+  expiryDate?: string;
+  createdAt: string;
+  updatedAt?: string;
+  sample?: boolean;
+}
+
+export interface LocalGarageData {
+  schemaVersion: 3;
+  vehicles: Vehicle[];
+  entries: VehicleEntry[];
+  reminders: VehicleReminder[];
+  documents: VehicleDocument[];
+  tombstones: Record<string, string>;
+}
+
+export interface VehicleInput {
+  name: string;
+  year?: number;
+  plate?: string;
+  currentKm: number;
+}
+
+export interface EntryInput {
+  vehicleId: string;
+  kind: EntryKind;
+  title: string;
+  category: string;
+  amount: number;
+  date: string;
+  odometer: number;
+  fuelLiters?: number;
+  fuelFull?: boolean;
+  note?: string;
+}
+
+export interface ReminderInput {
+  id: string;
+  vehicleId: string;
+  kind: ReminderKind;
+  title: string;
+  dueDate?: string;
+  dueKm?: number;
+  baseKm?: number;
+  notificationId?: string;
+  documentId?: string;
+}
+
+export interface VehicleDocumentInput {
+  vehicleId: string;
+  kind: DocumentKind;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  localUri: string;
+  expiryDate?: string;
+}
+
+export interface GaragePreferences {
+  notificationsEnabled: boolean;
+}
+
+export function migrateLocalGarageData(value: unknown): LocalGarageData | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  if (![1, 2, 3].includes(Number(record.schemaVersion))) return null;
+  if (!Array.isArray(record.vehicles) || !Array.isArray(record.entries) || !Array.isArray(record.reminders)) return null;
+  const documents = Array.isArray(record.documents) ? record.documents : [];
+  const tombstones = record.tombstones && typeof record.tombstones === "object" && !Array.isArray(record.tombstones)
+    ? record.tombstones as Record<string, string>
+    : {};
+  return {
+    schemaVersion: 3,
+    vehicles: record.vehicles as Vehicle[],
+    entries: record.entries as VehicleEntry[],
+    reminders: record.reminders as VehicleReminder[],
+    documents: documents as VehicleDocument[],
+    tombstones,
+  };
+}

@@ -1,0 +1,172 @@
+import { useRouter, type Href } from "expo-router";
+import { useState } from "react";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
+
+import { PaywallSheet } from "@/components/khodroyar/paywall";
+import { Text } from "@/components/khodroyar/text";
+import { AppButton, AppIcon, Card, ChoiceChip, ChipRow, ConfirmSheet, Notice, PageHeader, ScreenShell, SectionHeading, Sheet, TextField, usePalette, type KhodroyarIconName } from "@/components/khodroyar/ui";
+import { useAppearance, type AppearanceMode } from "@/lib/khodroyar/appearance";
+import { BackupError, MIN_PASSPHRASE_LENGTH } from "@/lib/khodroyar/backup";
+import { pickBackupText, shareBackup, shareCsv, sharePdf } from "@/lib/khodroyar/files";
+import { restoreBackup } from "@/lib/khodroyar/backup";
+import { MONETIZATION } from "@/lib/khodroyar/monetization-config";
+import { usePro } from "@/lib/khodroyar/pro";
+import { useGarageStore } from "@/lib/khodroyar/store";
+
+type Busy = "" | "csv" | "pdf" | "backup" | "restore";
+type PassphraseMode = "backup" | "restore" | null;
+
+const MODES: { mode: AppearanceMode; label: string }[] = [
+  { mode: "system", label: "مطابق دستگاه" },
+  { mode: "light", label: "روشن" },
+  { mode: "dark", label: "تیره" },
+];
+
+export default function SettingsScreen() {
+  const palette = usePalette();
+  const router = useRouter();
+  const { mode, setMode } = useAppearance();
+  const { isPro } = usePro();
+  const { data, preferences, setNotificationsEnabled, replaceData } = useGarageStore();
+  const [paywall, setPaywall] = useState(false);
+  const [busy, setBusy] = useState<Busy>("");
+  const [notice, setNotice] = useState("");
+  const [passMode, setPassMode] = useState<PassphraseMode>(null);
+  const [passphrase, setPassphrase] = useState("");
+  const [passError, setPassError] = useState("");
+  const [pendingRestore, setPendingRestore] = useState<ReturnType<typeof restoreBackup> | null>(null);
+
+  const gated = (action: () => void) => () => { if (isPro) action(); else setPaywall(true); };
+  const hasRealData = data.vehicles.some((v) => !v.sample);
+
+  const runShare = async (kind: Busy, action: () => Promise<void>) => {
+    setBusy(kind); setNotice("");
+    try { await action(); } catch (error) { setNotice(error instanceof Error ? error.message : "عملیات انجام نشد."); }
+    setBusy("");
+  };
+
+  const submitPassphrase = async () => {
+    setPassError("");
+    if (passphrase.length < MIN_PASSPHRASE_LENGTH) return setPassError(`گذرواژه باید دست‌کم ${MIN_PASSPHRASE_LENGTH} نویسه باشد.`);
+    if (passMode === "backup") {
+      setPassMode(null);
+      await runShare("backup", () => shareBackup(data, passphrase));
+      setPassphrase("");
+      setNotice("پشتیبان ساخته شد. گذرواژه را جایی امن نگه دارید؛ بدون آن بازیابی ممکن نیست.");
+    } else if (passMode === "restore") {
+      setBusy("restore");
+      try {
+        const text = await pickBackupText();
+        if (text === null) { setBusy(""); return; }
+        // مشتق‌سازی کلید سنگین است؛ یک فریم فرصت می‌دهیم تا نشانگر انتظار دیده شود.
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        const restored = restoreBackup(text, passphrase);
+        setPendingRestore(restored);
+        setPassMode(null);
+      } catch (error) {
+        setPassError(error instanceof BackupError ? error.message : "بازیابی انجام نشد.");
+      }
+      setBusy("");
+    }
+  };
+
+  const applyRestore = () => {
+    if (!pendingRestore) return;
+    // اسناد: مسیر فایل‌ها در دستگاه دیگر معتبر نیست؛ رکورد می‌ماند و فایل باید دوباره افزوده شود.
+    const ok = replaceData(pendingRestore);
+    setNotice(ok ? "اطلاعات بازیابی شد." : "بازیابی انجام نشد.");
+    setPendingRestore(null);
+    setPassphrase("");
+  };
+
+  const Row = ({ icon, title, subtitle, onPress, locked, loading }: { icon: KhodroyarIconName; title: string; subtitle: string; onPress: () => void; locked?: boolean; loading?: boolean }) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} disabled={loading} onPress={onPress}
+      style={({ pressed }) => [styles.row, { borderColor: palette.line }, pressed && { opacity: 0.7 }]}>
+      <AppIcon name={locked ? "lock-outline" : icon} size={21} color={locked ? palette.muted : palette.accent} />
+      <View style={styles.rowText}>
+        <Text style={[styles.rowTitle, { color: palette.ink }]}>{title}</Text>
+        <Text style={[styles.rowSub, { color: palette.muted }]}>{loading ? "در حال انجام…" : subtitle}</Text>
+      </View>
+      <AppIcon name="chevron-left" size={18} color={palette.muted} />
+    </Pressable>
+  );
+
+  return (
+    <ScreenShell>
+      <PageHeader eyebrow="خودرویار" title="بیشتر" subtitle="ظاهر، اعلان‌ها، پشتیبان و اشتراک" />
+
+      <Card>
+        <View style={styles.proHead}>
+          <AppIcon name={isPro ? "star-circle" : "star-circle-outline"} size={26} color={palette.amber} />
+          <View style={styles.rowText}>
+            <Text style={[styles.rowTitle, { color: palette.ink }]}>{isPro ? "اشتراک پرو فعال است" : "خودرویار پرو"}</Text>
+            <Text style={[styles.rowSub, { color: palette.muted }]}>{isPro ? "تبلیغات حذف شده و همهٔ امکانات باز است." : "حذف تبلیغات، پشتیبان رمزنگاری‌شده، خروجی و کیف اسناد"}</Text>
+          </View>
+        </View>
+        <AppButton label={isPro ? "مدیریت اشتراک" : "مشاهدهٔ طرح‌ها"} tone={isPro ? "soft" : "primary"} icon="star-outline" onPress={() => setPaywall(true)} />
+      </Card>
+
+      {notice ? <Notice text={notice} /> : null}
+
+      <SectionHeading title="ظاهر" />
+      <Card>
+        <ChipRow>
+          {MODES.map((item) => (
+            <ChoiceChip key={item.mode} label={item.label} selected={mode === item.mode} onPress={() => setMode(item.mode)} />
+          ))}
+        </ChipRow>
+      </Card>
+
+      <SectionHeading title="اعلان‌ها" />
+      <Card>
+        <ChipRow>
+          <ChoiceChip label="اعلان یادآوری روشن" selected={preferences.notificationsEnabled} onPress={() => setNotificationsEnabled(true)} />
+          <ChoiceChip label="خاموش" selected={!preferences.notificationsEnabled} onPress={() => setNotificationsEnabled(false)} />
+        </ChipRow>
+        <Text style={[styles.rowSub, { color: palette.muted }]}>اعلان فقط برای یادآورهای دارای تاریخ و ساعت ۹ صبح همان روز است. هشدار کیلومتری هنگام بازشدن اپ یا ثبت کیلومتر جدید بررسی می‌شود.</Text>
+      </Card>
+
+      <SectionHeading title="داده‌ها و اسناد" />
+      <Card style={styles.list}>
+        <Row icon="folder-lock-outline" title="کیف اسناد" subtitle="بیمه، کارت خودرو، معاینهٔ فنی و ..." locked={!isPro} onPress={gated(() => router.push("/documents" as Href))} />
+        <Row icon="file-delimited-outline" title="خروجی CSV" subtitle="برای Excel و Google Sheets" locked={!isPro} loading={busy === "csv"} onPress={gated(() => void runShare("csv", () => shareCsv(data)))} />
+        <Row icon="file-pdf-box" title="گزارش PDF" subtitle="فهرست هزینه‌ها و سرویس‌ها" locked={!isPro} loading={busy === "pdf"} onPress={gated(() => void runShare("pdf", () => sharePdf(data)))} />
+        <Row icon="cloud-lock-outline" title="پشتیبان رمزنگاری‌شده" subtitle={hasRealData ? "ساخت فایل پشتیبان با گذرواژهٔ شما" : "ابتدا اطلاعات واقعی ثبت کنید"} locked={!isPro} loading={busy === "backup"}
+          onPress={gated(() => { if (!hasRealData) { setNotice("ابتدا یک خودرو یا سابقهٔ واقعی ثبت کنید."); return; } setPassphrase(""); setPassError(""); setPassMode("backup"); })} />
+        <Row icon="backup-restore" title="بازیابی از پشتیبان" subtitle="جایگزین‌کردن اطلاعات فعلی" locked={!isPro} loading={busy === "restore"}
+          onPress={gated(() => { setPassphrase(""); setPassError(""); setPassMode("restore"); })} />
+      </Card>
+
+      <SectionHeading title="دربارهٔ خودرویار" />
+      <Card>
+        <Text style={[styles.rowSub, { color: palette.muted }]}>
+          اطلاعات شما فقط روی همین دستگاه ذخیره می‌شود و بدون اقدام شما به جایی ارسال نمی‌شود. نسخهٔ رایگان شامل تبلیغات تپسل است؛ تبلیغات از اطلاعات خودرو یا مدارک شما استفاده نمی‌کنند.
+        </Text>
+        {MONETIZATION.privacyUrl ? <AppButton label="سیاست حریم خصوصی" tone="outline" onPress={() => void Linking.openURL(MONETIZATION.privacyUrl)} /> : null}
+        {MONETIZATION.supportEmail ? <AppButton label="تماس با پشتیبانی" tone="outline" onPress={() => void Linking.openURL(`mailto:${MONETIZATION.supportEmail}`)} /> : null}
+      </Card>
+
+      <PaywallSheet visible={paywall} onClose={() => setPaywall(false)} />
+
+      <Sheet visible={passMode !== null} title={passMode === "backup" ? "گذرواژهٔ پشتیبان" : "بازیابی از پشتیبان"}
+        subtitle={passMode === "backup" ? "این گذرواژه قابل بازیابی نیست؛ آن را فراموش نکنید." : "گذرواژهٔ هنگام ساخت پشتیبان را وارد کنید."} onClose={() => setPassMode(null)}>
+        <TextField label="گذرواژه" value={passphrase} onChangeText={setPassphrase} placeholder="دست‌کم ۸ نویسه" autoCapitalize="none" />
+        {passError ? <Notice text={passError} /> : null}
+        <AppButton label={busy === "restore" ? "در حال بررسی…" : passMode === "backup" ? "ساخت پشتیبان" : "انتخاب فایل و بازیابی"} disabled={busy !== ""} onPress={() => void submitPassphrase()} />
+      </Sheet>
+
+      <ConfirmSheet visible={pendingRestore !== null} title="جایگزینی اطلاعات؟"
+        message="اطلاعات فعلی این دستگاه با محتوای پشتیبان جایگزین می‌شود. فایل‌های پیوست اسناد در پشتیبان نیست و باید دوباره افزوده شوند."
+        confirmLabel="جایگزین شود" onCancel={() => setPendingRestore(null)} onConfirm={applyRestore} />
+    </ScreenShell>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { padding: 0, overflow: "hidden" },
+  row: { flexDirection: "row-reverse", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth },
+  rowText: { flex: 1, gap: 2 },
+  rowTitle: { fontSize: 14, fontWeight: "700", textAlign: "right", writingDirection: "rtl" },
+  rowSub: { fontSize: 12, lineHeight: 19, textAlign: "right", writingDirection: "rtl" },
+  proHead: { flexDirection: "row-reverse", alignItems: "center", gap: 12, marginBottom: 12 },
+});

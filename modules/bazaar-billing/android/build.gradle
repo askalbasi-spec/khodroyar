@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.bazaarbilling'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.bazaarbilling"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // SDK رسمی پرداخت کافه‌بازار (Poolakey) - از JitPack (مخزن در پلاگین withBazaar اضافه می‌شود)
+  implementation "com.github.cafebazaar.Poolakey:poolakey:2.3.0"
+}
