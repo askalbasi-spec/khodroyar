@@ -54,6 +54,13 @@ function withManifest(config) {
   return withAndroidManifest(config, (cfg) => {
     const app = cfg.modResults.manifest.application?.[0];
     if (app) {
+      // راه‌اندازی خودکار تپسل خاموش است؛ فقط وقتی کلید و زون واقعی باشد، از جاوااسکریپت (ads.ts) راه‌اندازی می‌شود.
+      // بدون این، SDK موقع باز شدن اپ با کلید خالی/موقتی شروع می‌شود و ممکن است اپ را بشکند.
+      const meta = (app["meta-data"] = app["meta-data"] ?? []);
+      const name = "ir.tapsell.mediation.AUTO_INIT";
+      const existing = meta.find((m) => m.$["android:name"] === name);
+      if (existing) existing.$["android:value"] = "false";
+      else meta.push({ $: { "android:name": name, "android:value": "false" } });
       app.$["android:supportsRtl"] = "false";
       app.$["android:allowBackup"] = "false";
     }

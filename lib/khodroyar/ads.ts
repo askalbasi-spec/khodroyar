@@ -17,6 +17,18 @@ function loadTapsell(): TapsellModule | null {
   }
 }
 
+let tapsellReady: Promise<void> | null = null;
+
+/** راه‌اندازی دستی و ایمن تپسل (یک بار). هر خطایی بی‌صدا نادیده گرفته می‌شود تا اپ هرگز به‌خاطر تبلیغ نشکند. */
+function ensureTapsell(tapsell: TapsellModule): Promise<void> {
+  if (!tapsellReady) {
+    tapsellReady = Promise.resolve()
+      .then(() => tapsell.initialize())
+      .catch(() => { tapsellReady = null; throw new Error("tapsell-init-failed"); });
+  }
+  return tapsellReady;
+}
+
 const interstitial = { actions: 0, lastShownAt: null as number | null, busy: false };
 
 /** پس از هر ثبت موفق (هزینه/سرویس/موعد) صدا زده شود. فقط کاربر رایگان تبلیغ می‌بیند. */
@@ -27,7 +39,8 @@ export function noteUserActionForAds(isPro: boolean): void {
   const tapsell = loadTapsell();
   if (!tapsell) return;
   interstitial.busy = true;
-  tapsell.requestInterstitialAd(MONETIZATION.tapsellInterstitialZone)
+  ensureTapsell(tapsell)
+    .then(() => tapsell.requestInterstitialAd(MONETIZATION.tapsellInterstitialZone))
     .then((adId) => {
       tapsell.showInterstitialAd(adId, {
         onAdImpression: () => { interstitial.lastShownAt = Date.now(); interstitial.actions = 0; },
@@ -47,8 +60,7 @@ export function useBottomBanner(enabled: boolean, bottomMarginPx: number): void 
     if (!tapsell) return;
     let cancelled = false;
     let shownId: string | null = null;
-    // اگر راه‌اندازی خودکار فعال باشد initialize خطا می‌دهد؛ این خطا بی‌اهمیت است.
-    tapsell.initialize().catch(() => undefined)
+    ensureTapsell(tapsell)
       .then(() => tapsell.requestBannerAd(MONETIZATION.tapsellBannerZone, tapsell.BannerSize.BANNER_320_50))
       .then((adId) => {
         if (cancelled) { tapsell.destroyBannerAd(adId); return; }
