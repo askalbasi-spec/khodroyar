@@ -45,16 +45,4 @@ jobs:
           arch: x86_64
           target: default
           disable-animations: true
-          script: |
-            adb install -r android/app/build/outputs/apk/release/app-release.apk
-            PKG=$(aapt dump badging android/app/build/outputs/apk/release/app-release.apk 2>/dev/null | sed -n "s/package: name='\([^']*\)'.*/\1/p")
-            [ -n "$PKG" ] || PKG=${ANDROID_PACKAGE:-ir.khodroyar.app}
-            echo "PACKAGE=$PKG"
-            adb logcat -c
-            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-            sleep 25
-            echo "=== PROCESS ALIVE? ==="
-            adb shell pidof "$PKG" || echo "NOT RUNNING (crashed)"
-            echo "=== CRASH LOG ==="
-            adb logcat -d -v time | grep -E "AndroidRuntime|FATAL|ReactNativeJS|libc.*Fatal|DEBUG.*(signal|backtrace)|System.err|UnsatisfiedLink|ClassNotFound|NoClassDefFound" | head -120
-            echo "=== END ==="
+          script: bash scripts/emulator-smoke.sh
