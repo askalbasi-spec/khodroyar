@@ -36,14 +36,15 @@ function withTapsellKey(config, { tapsellAppKey }) {
   return withAppBuildGradle(config, (cfg) => {
     let src = cfg.modResults.contents;
     src = src.replace(new RegExp(`\\s*${MARK} tapsell[\\s\\S]*?${MARK} tapsell-end\\n?`), "\n");
-    if (tapsellAppKey) {
-      const block = `
+    // مانیفست تپسل همیشه یک مقدار می‌خواهد. بدون کلید واقعی، یک مقدار موقتی می‌گذاریم تا ساخت بشکند؛
+    // تبلیغ هم بدون زون‌های واقعی هیچ درخواستی نمی‌فرستد (ads.ts). برای انتشار حتماً TAPSELL_APP_KEY را بگذارید.
+    const key = tapsellAppKey || "UNSET-TAPSELL-KEY";
+    const block = `
         ${MARK} tapsell
-        manifestPlaceholders = [TapsellMediationAppKey: "${tapsellAppKey}"]
+        manifestPlaceholders = [TapsellMediationAppKey: "${key}"]
         ${MARK} tapsell-end
 `;
-      src = src.replace(/defaultConfig\s*\{/, (m) => m + block);
-    }
+    src = src.replace(/defaultConfig\s*\{/, (m) => m + block);
     cfg.modResults.contents = src;
     return cfg;
   });
