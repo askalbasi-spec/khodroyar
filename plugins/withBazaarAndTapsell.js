@@ -13,11 +13,19 @@ function withRepos(config) {
   return withProjectBuildGradle(config, (cfg) => {
     let src = cfg.modResults.contents;
     if (!src.includes(MARK + " repos")) {
+      // مخزن‌ها «بعد از» google و mavenCentral و فقط برای گروه‌های خودشان اضافه می‌شوند.
+      // اگر در ابتدای فهرست بیایند، Gradle هر کتابخانه را اول از آن‌ها می‌خواهد و با خطای 401/403 ساخت می‌شکند.
       const repos = `
     ${MARK} repos
-    maven { url 'https://jitpack.io' }
-    maven { url 'https://maven.tapsell.ir' }`;
-      src = src.replace(/allprojects\s*\{\s*repositories\s*\{/, (m) => m + repos);
+    maven {
+      url 'https://maven.tapsell.ir'
+      content { includeGroupByRegex 'ir[.]tapsell.*' }
+    }
+    maven {
+      url 'https://jitpack.io'
+      content { includeGroupByRegex 'com[.]github[.].*' }
+    }`;
+      src = src.replace(/(allprojects\s*\{\s*repositories\s*\{[\s\S]*?mavenCentral\(\))/, (m) => m + repos);
     }
     cfg.modResults.contents = src;
     return cfg;
