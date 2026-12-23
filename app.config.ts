@@ -110,7 +110,6 @@ const config: ExpoConfig = {
           // فقط ARM: حجم APK کمتر؛ دستگاه‌های واقعی بازار همه ARM هستند (امولاتور x86 پوشش داده نمی‌شود).
           buildArchs: ["armeabi-v7a", "arm64-v8a"],
           minSdkVersion: 24,
-          compileSdkVersion: 36,
         },
       },
     ],
