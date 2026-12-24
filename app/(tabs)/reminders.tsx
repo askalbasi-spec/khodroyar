@@ -6,9 +6,10 @@ import { useRouter } from "expo-router";
 import { AppButton, AppIcon, Card, ChoiceChip, ChipRow, ConfirmSheet, EmptyState, IconButton, Notice, PageHeader, ScreenShell, SectionHeading, Sheet, StatusBadge, TextField } from "@/components/khodroyar/ui";
 import { usePalette } from "@/lib/khodroyar/appearance";
 import type { Palette } from "@/lib/khodroyar/palette";
-import { addMonthsToIsoDate, formatJalaliDate, formatKilometers, formatNumber, localDateToIso, normalizeDigits, parseIntegerInput, parseJalaliDate } from "@/lib/khodroyar/format";
+import { formatJalaliDate, formatKilometers, normalizeDigits, parseIntegerInput, parseJalaliDate } from "@/lib/khodroyar/format";
 import { cancelLocalReminder, scheduleDateReminder } from "@/lib/khodroyar/notifications";
-import { getReminderState, getReminderStateLabel, getServiceProgress, getSortedReminders, SERVICE_TEMPLATES, type ServiceTemplate } from "@/lib/khodroyar/logic";
+import { getReminderState, getReminderStateLabel, getServiceProgress, getSortedReminders, isPmReminder } from "@/lib/khodroyar/logic";
+import { MaintenancePlan } from "@/components/khodroyar/MaintenancePlan";
 import { useGarageStore } from "@/lib/khodroyar/store";
 import { usePro } from "@/lib/khodroyar/pro";
 import { noteUserActionForAds } from "@/lib/khodroyar/ads";
@@ -50,9 +51,9 @@ export default function RemindersScreen() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [deleting, setDeleting] = useState<VehicleReminder | null>(null);
-  const [templateVehicleId, setTemplateVehicleId] = useState(data.vehicles[0]?.id ?? "");
+  const [segment, setSegment] = useState<"pm" | "other">("pm");
 
-  const sorted = useMemo(() => getSortedReminders(data.reminders, data.vehicles), [data.reminders, data.vehicles]);
+  const sorted = useMemo(() => getSortedReminders(data.reminders.filter((reminder) => !isPmReminder(reminder)), data.vehicles), [data.reminders, data.vehicles]);
   const visible = sorted.filter((reminder) => filter === "done" ? reminder.done : !reminder.done);
 
   const openNew = () => {
@@ -104,30 +105,6 @@ export default function RemindersScreen() {
       : preferences.notificationsEnabled ? "یادآوری ثبت شد؛ اگر اعلان در این دستگاه فعال نباشد، موعد را در همین فهرست می‌بینید." : "یادآوری ثبت شد (اعلان‌ها در تنظیمات خاموش است؛ موعد را در همین فهرست می‌بینید).");
   };
 
-  const addTemplateReminder = async (template: ServiceTemplate) => {
-    const vehicle = data.vehicles.find((item) => item.id === templateVehicleId);
-    if (!vehicle) {
-      setNotice("ابتدا یک خودرو ثبت کنید تا الگوی سرویس به آن متصل شود.");
-      return;
-    }
-    const dueDate = addMonthsToIsoDate(localDateToIso(), template.intervalMonths);
-    const reminder: VehicleReminder = {
-      id: createId(),
-      vehicleId: vehicle.id,
-      kind: "service",
-      title: template.title,
-      dueDate: dueDate ?? undefined,
-      dueKm: vehicle.currentKm + template.intervalKm,
-      baseKm: vehicle.currentKm,
-      done: false,
-    };
-    const scheduled = dueDate
-      ? await scheduleDateReminder(reminder, vehicle.name, preferences.notificationsEnabled)
-      : { notificationId: undefined, permissionGranted: false };
-    addReminder({ ...reminder, notificationId: scheduled.notificationId });
-    setNotice(`${template.title} برای «${vehicle.name}» با سررسید تاریخ و کیلومتر ثبت شد.`);
-  };
-
   const markDone = async (reminder: VehicleReminder) => {
     await cancelLocalReminder(reminder.notificationId);
     updateReminder(reminder.id, { done: true, notificationId: undefined });
@@ -143,12 +120,21 @@ export default function RemindersScreen() {
   return (
     <ScreenShell>
       <PageHeader
-        eyebrow="یادآوری‌های مهم"
-        title="موعدها"
-        subtitle="سرویس، بیمه و معاینهٔ فنی را از قلم نیندازید."
-        trailing={<AppButton label="یادآور تازه" icon="plus" compact onPress={openNew} />}
+        eyebrow="سرویس‌ها و موعدها"
+        title="نگهداری"
+        subtitle={segment === "pm" ? "برنامهٔ تعویض‌های دوره‌ای بر اساس کیلومتر و زمان." : "بیمه، معاینهٔ فنی و یادآورهای دلخواه."}
+        trailing={segment === "other" ? <AppButton label="یادآور تازه" icon="plus" compact onPress={openNew} /> : undefined}
       />
 
+      <ChipRow>
+        <ChoiceChip label="برنامهٔ نگهداری (PM)" icon="wrench-clock" selected={segment === "pm"} onPress={() => setSegment("pm")} />
+        <ChoiceChip label="بیمه و سایر موعدها" icon="calendar-clock" selected={segment === "other"} onPress={() => setSegment("other")} />
+      </ChipRow>
+
+      {segment === "pm" ? <MaintenancePlan /> : null}
+
+      {segment === "other" ? (
+        <>
       {notice ? <Notice text={notice} tone="success" /> : null}
 
       <Card style={styles.infoCard}>
@@ -160,8 +146,8 @@ export default function RemindersScreen() {
       </Card>
 
       <ChipRow>
-        <ChoiceChip label={`فعال · ${data.reminders.filter((item) => !item.done).length.toLocaleString("fa-IR")}`} selected={filter === "active"} onPress={() => setFilter("active")} icon="bell-outline" />
-        <ChoiceChip label={`انجام‌شده · ${data.reminders.filter((item) => item.done).length.toLocaleString("fa-IR")}`} selected={filter === "done"} onPress={() => setFilter("done")} icon="check-circle-outline" />
+        <ChoiceChip label={`فعال · ${sorted.filter((item) => !item.done).length.toLocaleString("fa-IR")}`} selected={filter === "active"} onPress={() => setFilter("active")} icon="bell-outline" />
+        <ChoiceChip label={`انجام‌شده · ${sorted.filter((item) => item.done).length.toLocaleString("fa-IR")}`} selected={filter === "done"} onPress={() => setFilter("done")} icon="check-circle-outline" />
       </ChipRow>
 
       <View style={styles.listBlock}>
@@ -229,36 +215,8 @@ export default function RemindersScreen() {
         )}
       </View>
 
-      <Card style={styles.templateCard}>
-        <View style={styles.templateHeading}>
-          <Text style={styles.templateTitle}>الگوهای آمادهٔ سرویس</Text>
-          <Text style={styles.templateCaption}>یک الگو را لمس کنید تا یادآور تاریخ و کیلومتر ساخته شود.</Text>
-        </View>
-        {data.vehicles.length ? (
-          <>
-            <Text style={styles.formLabel}>خودرو</Text>
-            <ChipRow>
-              {data.vehicles.map((vehicle) => (
-                <ChoiceChip key={vehicle.id} label={vehicle.name} selected={templateVehicleId === vehicle.id} onPress={() => setTemplateVehicleId(vehicle.id)} />
-              ))}
-            </ChipRow>
-            <View style={styles.templateList}>
-              {SERVICE_TEMPLATES.map((template) => (
-                <Pressable key={template.id} onPress={() => { void addTemplateReminder(template); }} accessibilityRole="button" style={({ pressed }) => [styles.templateRow, pressed && styles.templatePressed]}>
-                  <View style={styles.templateText}>
-                    <Text style={styles.templateName}>{template.title}</Text>
-                    <Text style={styles.templateInterval}>هر {formatKilometers(template.intervalKm)} یا {formatNumber(template.intervalMonths)} ماه</Text>
-                  </View>
-                  <AppIcon name="plus-circle-outline" size={21} color={palette.accent} />
-                </Pressable>
-              ))}
-            </View>
-            <Text style={styles.templateFootnote}>فاصله‌ها عمومی و پیشنهادی‌اند؛ دفترچهٔ راهنمای همان مدل و نظر متخصص اولویت دارد.</Text>
-          </>
-        ) : (
-          <Text style={styles.templateCaption}>برای استفاده از الگوها ابتدا خودرو اضافه کنید.</Text>
-        )}
-      </Card>
+        </>
+      ) : null}
 
       <Sheet visible={sheetVisible} title="یادآور تازه" subtitle="تاریخ یا کیلومتر کافی است؛ می‌توانید هر دو را ثبت کنید." onClose={() => setSheetVisible(false)}>
         <Text style={styles.formLabel}>نوع یادآوری</Text>

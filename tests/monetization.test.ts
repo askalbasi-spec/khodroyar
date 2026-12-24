@@ -113,3 +113,52 @@ describe("interstitial pacing", () => {
     expect(shouldShowInterstitial({ actions: 99, lastShownAt: now - INTERSTITIAL_MIN_INTERVAL_MS - 1 }, now)).toBe(true);
   });
 });
+
+import { greetingFor, hashPassword, normalizeUsername, parseProfile, validateProfileFields, verifyPassword } from "../lib/khodroyar/profile-logic";
+import { buildPalette, resolveThemeId, THEMES } from "../lib/khodroyar/palette";
+
+describe("profile login", () => {
+  const rnd = seq(7);
+  it("verifies the right password and rejects a wrong one", () => {
+    const { salt, hash } = hashPassword("رمز-۱۲۳۴", rnd);
+    expect(verifyPassword("رمز-۱۲۳۴", salt, hash)).toBe(true);
+    expect(verifyPassword("رمز-۱۲۳۵", salt, hash)).toBe(false);
+    expect(verifyPassword("", salt, hash)).toBe(false);
+    expect(verifyPassword("x", "%%%", hash)).toBe(false);
+    expect(hash).not.toContain("1234");
+  });
+  it("validates fields", () => {
+    const base = { name: "علی", username: "ali13", password: "1234", confirm: "1234", requirePassword: true };
+    expect(validateProfileFields(base)).toBeNull();
+    expect(validateProfileFields({ ...base, name: " " })).toMatch(/نام/);
+    expect(validateProfileFields({ ...base, username: "a" })).toMatch(/نام کاربری/);
+    expect(validateProfileFields({ ...base, username: "a b c" })).toMatch(/فاصله/);
+    expect(validateProfileFields({ ...base, password: "12", confirm: "12" })).toMatch(/رمز/);
+    expect(validateProfileFields({ ...base, confirm: "9999" })).toMatch(/تکرار/);
+    expect(validateProfileFields({ name: "علی", username: "ali13", requirePassword: false })).toBeNull();
+  });
+  it("normalizes usernames and parses stored profiles safely", () => {
+    expect(normalizeUsername("  ALI13 ")).toBe("ali13");
+    expect(parseProfile(null)).toBeNull();
+    expect(parseProfile("{bad")).toBeNull();
+    expect(parseProfile(JSON.stringify({ name: "a", username: "b", hash: "x" }))?.hash).toBeUndefined();
+    expect(parseProfile(JSON.stringify({ name: "a", username: "b", salt: "s", hash: "h" }))?.hash).toBe("h");
+    expect(greetingFor(new Date(2026, 0, 1, 8))).toBe("صبح بخیر");
+  });
+});
+
+describe("themes", () => {
+  it("has five themes: two free and three pro with colorful backdrops", () => {
+    expect(THEMES).toHaveLength(5);
+    expect(THEMES.filter((t) => !t.pro)).toHaveLength(2);
+    THEMES.forEach((t) => {
+      expect(buildPalette(t.id, "light").colorful).toBe(t.pro);
+      expect(buildPalette(t.id, "dark").colorful).toBe(t.pro);
+    });
+  });
+  it("falls back to the classic theme without Pro", () => {
+    expect(resolveThemeId("sunset", false)).toBe("classic");
+    expect(resolveThemeId("sunset", true)).toBe("sunset");
+    expect(resolveThemeId("ocean", false)).toBe("ocean");
+  });
+});

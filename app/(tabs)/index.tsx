@@ -1,15 +1,17 @@
 import { useRouter } from "expo-router";
-import { Image } from "expo-image";
 import { useState, useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/khodroyar/text";
 
+import { Avatar } from "@/components/khodroyar/auth";
 import { ExpenseAnalytics } from "@/components/khodroyar/ExpenseAnalytics";
 import { AppButton, AppIcon, Card, ChoiceChip, ChipRow, ConfirmSheet, Notice, PageHeader, ScreenShell, SectionHeading, Sheet, StatusBadge, TextField } from "@/components/khodroyar/ui";
 import { usePalette } from "@/lib/khodroyar/appearance";
 import type { Palette } from "@/lib/khodroyar/palette";
 import { formatJalaliDate, formatKilometers, formatMoney, formatNumber, localDateToIso, normalizeDigits, parseIntegerInput } from "@/lib/khodroyar/format";
-import { getNearestActiveReminder, getReminderState, getReminderStateLabel, getVehicleById, sumPersianMonthEntries } from "@/lib/khodroyar/logic";
+import { getNearestActiveReminder, getReminderState, getReminderStateLabel, getVehicleById, sumPersianMonthEntries, summarizePm } from "@/lib/khodroyar/logic";
+import { greetingFor } from "@/lib/khodroyar/profile-logic";
+import { useProfile } from "@/lib/khodroyar/profile";
 import { useGarageStore } from "@/lib/khodroyar/store";
 import type { ReminderState, VehicleEntry } from "@/lib/khodroyar/types";
 
@@ -18,6 +20,7 @@ export default function HomeScreen() {
   const styles = useStyles();
   const router = useRouter();
   const { data, hasSampleData, clearSampleData, updateVehicle } = useGarageStore();
+  const { profile } = useProfile();
   const [confirmSamples, setConfirmSamples] = useState(false);
   const [mileageSheetVisible, setMileageSheetVisible] = useState(false);
   const [mileageVehicleId, setMileageVehicleId] = useState(data.vehicles[0]?.id ?? "");
@@ -29,6 +32,10 @@ export default function HomeScreen() {
   const reminderState: ReminderState | undefined = nearestReminder
     ? getReminderState(nearestReminder, reminderVehicle, today)
     : undefined;
+  const pm = data.vehicles.reduce((acc, vehicle) => {
+    const item = summarizePm(data.reminders.filter((r) => r.vehicleId === vehicle.id), vehicle, today);
+    return { overdue: acc.overdue + item.overdue, soon: acc.soon + item.soon, upcoming: acc.upcoming + item.upcoming };
+  }, { overdue: 0, soon: 0, upcoming: 0 });
   const monthlySpend = sumPersianMonthEntries(data.entries, today);
   const recentEntries = [...data.entries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
 
@@ -54,10 +61,18 @@ export default function HomeScreen() {
   return (
     <ScreenShell>
       <PageHeader
-        eyebrow={`امروز · ${formatJalaliDate(today)}`}
-        title="خودرویار"
+        eyebrow={`${greetingFor()} · ${formatJalaliDate(today)}`}
+        title={profile ? `سلام ${profile.name}` : "خودرویار"}
         subtitle="همه‌چیزِ خودروهای خانواده، یک‌جا و به‌موقع"
-        trailing={<Image source={require("@/assets/images/icon.png")} style={styles.brandIcon} contentFit="cover" />}
+        trailing={profile ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="حساب کاربری" onPress={() => router.push("/profile" as never)}>
+            <Avatar avatar={profile.avatar} size={48} />
+          </Pressable>
+        ) : (
+          <Pressable accessibilityRole="button" accessibilityLabel="تنظیمات" onPress={() => router.push("/settings" as never)}>
+            <View style={styles.brandIcon}><AppIcon name="car-sports" size={26} color={palette.onPetrol} /></View>
+          </Pressable>
+        )}
       />
 
       {hasSampleData ? (
@@ -114,6 +129,23 @@ export default function HomeScreen() {
         <AppButton label="ثبت هزینه" icon="plus" compact onPress={() => open("/records")} style={styles.quickButton} />
         <AppButton label="یادآور تازه" icon="bell-plus-outline" tone="outline" compact onPress={() => open("/reminders")} style={styles.quickButton} />
       </View>
+
+      <Pressable accessibilityRole="button" onPress={() => router.push("/reminders")}>
+        <Card style={styles.pmCard}>
+          <View style={styles.pmIcon}><AppIcon name="wrench-clock" size={23} color={palette.accent} /></View>
+          <View style={styles.pmText}>
+            <Text style={styles.pmTitle}>برنامهٔ نگهداری (PM)</Text>
+            <Text style={styles.pmCaption}>
+              {pm.overdue + pm.soon + pm.upcoming === 0
+                ? "روغن، تسمهٔ تایم، لنت و لاستیک را بر اساس کیلومتر برنامه‌ریزی کنید."
+                : pm.overdue > 0
+                  ? `${formatNumber(pm.overdue)} کار گذشته از موعد و ${formatNumber(pm.soon)} کار نزدیک موعد`
+                  : pm.soon > 0 ? `${formatNumber(pm.soon)} کار نزدیک موعد است` : `همه‌چیز طبق برنامه است · ${formatNumber(pm.upcoming)} کار در برنامه`}
+            </Text>
+          </View>
+          <AppIcon name="chevron-left" size={20} color={pm.overdue > 0 ? palette.coral : palette.muted} />
+        </Card>
+      </Pressable>
 
       <ExpenseAnalytics entries={data.entries} vehicles={data.vehicles} referenceDate={today} />
 
@@ -219,8 +251,13 @@ function RecentEntry({ entry, last }: { entry: VehicleEntry; last: boolean }) {
 }
 
 const createStyles = (palette: Palette) => StyleSheet.create({
-  brandIcon: { width: 45, height: 45, borderRadius: 15 },
-  sampleBanner: { backgroundColor: palette.amberSoft, borderRadius: 17, padding: 12, flexDirection: "row-reverse", alignItems: "center", gap: 10, borderWidth: 1, borderColor: "#F2DCB5" },
+  brandIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: palette.petrol, alignItems: "center", justifyContent: "center" },
+  pmCard: { flexDirection: "row-reverse", alignItems: "center", gap: 12, padding: 14 },
+  pmIcon: { width: 44, height: 44, borderRadius: 15, backgroundColor: palette.greenSoft, alignItems: "center", justifyContent: "center" },
+  pmText: { flex: 1, alignItems: "flex-start", gap: 3 },
+  pmTitle: { color: palette.ink, fontSize: 14, fontWeight: "800", textAlign: "right", writingDirection: "rtl" },
+  pmCaption: { color: palette.muted, fontSize: 12, lineHeight: 18, textAlign: "right", writingDirection: "rtl" },
+  sampleBanner: { backgroundColor: palette.amberSoft, borderRadius: 17, padding: 12, flexDirection: "row-reverse", alignItems: "center", gap: 10, borderWidth: 1, borderColor: palette.amber },
   sampleTextWrap: { flex: 1, alignItems: "flex-start", gap: 3 },
   sampleTitle: { color: palette.amberInk, fontSize: 12, fontWeight: "800", textAlign: "right", writingDirection: "rtl" },
   sampleText: { color: palette.amberMuted, fontSize: 11, lineHeight: 17, textAlign: "right", writingDirection: "rtl" },
@@ -228,12 +265,12 @@ const createStyles = (palette: Palette) => StyleSheet.create({
   sampleActionText: { color: palette.amberInk, fontSize: 11, fontWeight: "800", textAlign: "right", writingDirection: "rtl" },
   hero: { minHeight: 174, backgroundColor: palette.petrol, borderRadius: 26, padding: 20, flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", overflow: "hidden" },
   heroContent: { alignItems: "flex-start", flex: 1, gap: 2 },
-  heroEyebrow: { color: "#BFE4D7", opacity: 0.86, fontSize: 12, fontWeight: "600", textAlign: "right", writingDirection: "rtl" },
+  heroEyebrow: { color: palette.mint, opacity: 0.86, fontSize: 12, fontWeight: "600", textAlign: "right", writingDirection: "rtl" },
   heroNumber: { color: palette.onPetrol, fontSize: 37, lineHeight: 45, fontWeight: "800", textAlign: "right", writingDirection: "rtl", fontVariant: ["tabular-nums"] },
-  heroCaption: { color: "#DCE9E3", fontSize: 12, textAlign: "right", writingDirection: "rtl" },
+  heroCaption: { color: palette.mint, fontSize: 12, textAlign: "right", writingDirection: "rtl" },
   heroButton: { marginTop: 12, minHeight: 38, borderRadius: 13 },
-  heroMark: { width: 96, height: 116, borderRadius: 30, backgroundColor: "#1C514D", alignItems: "center", justifyContent: "center", gap: 8, transform: [{ rotate: "-5deg" }] },
-  heroLine: { width: 43, height: 2, backgroundColor: "#78B7A4", borderRadius: 2 },
+  heroMark: { width: 96, height: 116, borderRadius: 30, backgroundColor: palette.petrolSoft, alignItems: "center", justifyContent: "center", gap: 8, transform: [{ rotate: "-5deg" }] },
+  heroLine: { width: 43, height: 2, backgroundColor: palette.mint, borderRadius: 2 },
   statsRow: { flexDirection: "row-reverse", gap: 11 },
   statCard: { flex: 1, minWidth: 0, padding: 14, borderRadius: 20, gap: 6 },
   statIcon: { width: 34, height: 34, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: palette.greenSoft, marginBottom: 1 },

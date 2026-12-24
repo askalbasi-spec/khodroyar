@@ -99,3 +99,39 @@ describe("Khodroyar reminder and report rules", () => {
     expect(progress).toEqual({ percent: 65, remainingKm: 700 });
   });
 });
+
+import { buildNextPmReminder, computePmDue, getServiceTemplate, isPmReminder, summarizePm, SERVICE_TEMPLATES } from "../lib/khodroyar/logic";
+
+describe("PM maintenance plan", () => {
+  const pm = { id: "r1", vehicleId: "v1", kind: "service" as const, title: "روغن", done: false, intervalKm: 5000, intervalMonths: 6, templateId: "engine-oil", dueKm: 15000, baseKm: 10000 };
+
+  it("computes next due km and date from last service", () => {
+    expect(computePmDue(5000, 6, 40_000, "2026-01-31")).toEqual({ dueKm: 45_000, dueDate: "2026-07-31", baseKm: 40_000 });
+    expect(computePmDue(0, 12, 1000, "2026-03-10")).toEqual({ dueKm: undefined, dueDate: "2027-03-10", baseKm: undefined });
+    expect(computePmDue(undefined, undefined, 1000, "2026-03-10")).toEqual({ dueKm: undefined, dueDate: undefined, baseKm: undefined });
+  });
+
+  it("renews from the actual done km, not the planned one", () => {
+    const next = buildNextPmReminder(pm, 16_200, "2026-05-01", "r2");
+    expect(next).toMatchObject({ id: "r2", dueKm: 21_200, baseKm: 16_200, dueDate: "2026-11-01", done: false, templateId: "engine-oil", intervalKm: 5000 });
+  });
+
+  it("does not renew a non-PM reminder", () => {
+    expect(isPmReminder({ ...pm, intervalKm: undefined, intervalMonths: undefined })).toBe(false);
+    expect(buildNextPmReminder({ ...pm, intervalKm: undefined, intervalMonths: undefined }, 1, "2026-01-01", "x")).toBeNull();
+    expect(isPmReminder({ ...pm, kind: "insurance" })).toBe(false);
+  });
+
+  it("summarises overdue and soon items", () => {
+    const vehicle = { id: "v1", name: "پراید", currentKm: 15_500, createdAt: "2026-01-01" };
+    const soon = { ...pm, id: "r3", dueKm: 16_200 };
+    const later = { ...pm, id: "r4", dueKm: 30_000, dueDate: undefined };
+    expect(summarizePm([pm, soon, later, { ...pm, id: "r5", done: true }], vehicle, "2026-02-01")).toEqual({ overdue: 1, soon: 1, upcoming: 1 });
+  });
+
+  it("template ids are unique and have an interval", () => {
+    expect(new Set(SERVICE_TEMPLATES.map((t) => t.id)).size).toBe(SERVICE_TEMPLATES.length);
+    SERVICE_TEMPLATES.forEach((t) => expect(t.intervalKm > 0 || t.intervalMonths > 0).toBe(true));
+    expect(getServiceTemplate("timing-belt")?.intervalKm).toBe(60_000);
+  });
+});

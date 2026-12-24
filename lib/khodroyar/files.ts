@@ -84,3 +84,21 @@ export function removeDocumentFile(localUri: string): void {
     }
   } catch { /* حذف رکورد مهم‌تر از حذف فایل است */ }
 }
+
+const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+/** تصویر آواتار را انتخاب و در پوشهٔ خصوصی اپ کپی می‌کند. */
+export async function pickAvatarPhoto(previousUri?: string): Promise<string | null> {
+  const result = await DocumentPicker.getDocumentAsync({ type: AVATAR_TYPES, copyToCacheDirectory: true, multiple: false });
+  if (result.canceled || !result.assets[0]) return null;
+  const asset = result.assets[0];
+  const mimeType = asset.mimeType ?? "";
+  if (!AVATAR_TYPES.includes(mimeType)) throw new Error("فقط تصویر JPG، PNG یا WebP پذیرفته می‌شود.");
+  if ((asset.size ?? 0) > 8 * 1024 * 1024) throw new Error("حجم تصویر بیش از ۸ مگابایت است.");
+  const dir = new Directory(Paths.document, "avatar");
+  if (!dir.exists) dir.create();
+  const target = new File(dir, `${Date.now().toString(36)}.${mimeType.split("/")[1]}`);
+  new File(asset.uri).copy(target);
+  if (previousUri) removeDocumentFile(previousUri);
+  return target.uri;
+}

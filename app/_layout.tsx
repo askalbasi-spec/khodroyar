@@ -24,6 +24,8 @@ import { initManusRuntime, subscribeSafeAreaInsets } from "@/lib/_core/manus-run
 import { KhodroyarProvider, useGarageStore } from "@/lib/khodroyar/store";
 import { AppearanceProvider, useAppearance } from "@/lib/khodroyar/appearance";
 import { ProProvider } from "@/lib/khodroyar/pro";
+import { ProfileProvider, useProfile } from "@/lib/khodroyar/profile";
+import { LoginScreen, WelcomeScreen } from "@/components/khodroyar/auth";
 import { Notice } from "@/components/khodroyar/ui";
 
 // چینش اپ به‌صورت دستی RTL نوشته شده (row-reverse)؛ RTL خودکار سیستم باعث دوبار وارونه‌شدن می‌شود.
@@ -36,6 +38,10 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 function AppChrome() {
   const { scheme, palette } = useAppearance();
   const { storageError, dismissStorageError } = useGarageStore();
+  const { loaded, profile, skipped, locked } = useProfile();
+  if (!loaded) return <View style={{ flex: 1, backgroundColor: palette.paper }} />;
+  if (!profile && !skipped) return <><WelcomeScreen /><StatusBar style={scheme === "dark" ? "light" : "dark"} /></>;
+  if (profile && locked) return <><LoginScreen /><StatusBar style={scheme === "dark" ? "light" : "dark"} /></>;
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
       {storageError ? (
@@ -47,6 +53,7 @@ function AppChrome() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.paper } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="documents" />
+        <Stack.Screen name="profile" />
         <Stack.Screen name="oauth/callback" />
       </Stack>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
@@ -133,13 +140,15 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <trpc.Provider client={trpcClient} queryClient={queryClient}>
         <QueryClientProvider client={queryClient}>
-          <AppearanceProvider>
-            <KhodroyarProvider>
-              <ProProvider>
-                <AppChrome />
-              </ProProvider>
-            </KhodroyarProvider>
-          </AppearanceProvider>
+          <ProProvider>
+            <AppearanceProvider>
+              <ProfileProvider>
+                <KhodroyarProvider>
+                  <AppChrome />
+                </KhodroyarProvider>
+              </ProfileProvider>
+            </AppearanceProvider>
+          </ProProvider>
         </QueryClientProvider>
       </trpc.Provider>
     </GestureHandlerRootView>

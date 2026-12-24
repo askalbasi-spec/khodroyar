@@ -45,6 +45,10 @@ export interface VehicleReminder {
   notificationId?: string;
   documentId?: string;
   kmNotified?: boolean;
+  /** برنامهٔ نگهداری پیشگیرانه (PM): با انجام‌شدن، دورهٔ بعدی خودکار ساخته می‌شود */
+  intervalKm?: number;
+  intervalMonths?: number;
+  templateId?: string;
   updatedAt?: string;
   sample?: boolean;
 }
@@ -103,6 +107,9 @@ export interface ReminderInput {
   baseKm?: number;
   notificationId?: string;
   documentId?: string;
+  intervalKm?: number;
+  intervalMonths?: number;
+  templateId?: string;
 }
 
 export interface VehicleDocumentInput {

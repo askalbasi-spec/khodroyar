@@ -26,8 +26,19 @@ export function AppIcon({
 
 export function ScreenShell({ children }: PropsWithChildren) {
   const styles = useStyles();
+  const palette = usePalette();
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
+      {palette.colorful ? (
+        <View pointerEvents="none" style={styles.backdropLayer}>
+          <View style={styles.backdropBottom}>
+            <MaterialCommunityIcons name={palette.backdropIcon as KhodroyarIconName} size={330} color={palette.backdrop} />
+          </View>
+          <View style={styles.backdropTop}>
+            <MaterialCommunityIcons name="road-variant" size={150} color={palette.backdrop} />
+          </View>
+        </View>
+      ) : null}
       <ScrollView
         contentContainerStyle={styles.screenContent}
         keyboardShouldPersistTaps="handled"
@@ -225,6 +236,7 @@ export function TextField({
   helperText,
   autoCapitalize,
   maxLength,
+  secureTextEntry,
 }: {
   label: string;
   value: string;
@@ -235,6 +247,7 @@ export function TextField({
   helperText?: string;
   autoCapitalize?: TextInputProps["autoCapitalize"];
   maxLength?: number;
+  secureTextEntry?: boolean;
 }) {
   const palette = usePalette();
   const styles = useStyles();
@@ -252,6 +265,8 @@ export function TextField({
         multiline={multiline}
         maxLength={maxLength}
         autoCapitalize={autoCapitalize}
+        secureTextEntry={secureTextEntry}
+        autoCorrect={secureTextEntry ? false : undefined}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         textAlign="right"
@@ -385,6 +400,9 @@ export function Notice({ text, tone = "info" }: { text: string; tone?: "info" | 
 
 const createStyles = (palette: Palette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.paper },
+  backdropLayer: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden" },
+  backdropBottom: { position: "absolute", bottom: 60, left: -70, transform: [{ rotate: "-8deg" }] },
+  backdropTop: { position: "absolute", top: 120, right: -30, transform: [{ rotate: "12deg" }] },
   screenContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 28, gap: 18 },
   pageHeader: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", gap: 14, marginBottom: 2, paddingVertical: 5, backgroundColor: palette.paper, zIndex: 2 },
   pageHeaderText: { flex: 1, alignItems: "flex-start" },

@@ -2,10 +2,13 @@ import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 
+import { Avatar } from "@/components/khodroyar/auth";
 import { PaywallSheet } from "@/components/khodroyar/paywall";
 import { Text } from "@/components/khodroyar/text";
 import { AppButton, AppIcon, Card, ChoiceChip, ChipRow, ConfirmSheet, Notice, PageHeader, ScreenShell, SectionHeading, Sheet, TextField, usePalette, type KhodroyarIconName } from "@/components/khodroyar/ui";
 import { useAppearance, type AppearanceMode } from "@/lib/khodroyar/appearance";
+import { THEMES } from "@/lib/khodroyar/palette";
+import { useProfile } from "@/lib/khodroyar/profile";
 import { BackupError, MIN_PASSPHRASE_LENGTH } from "@/lib/khodroyar/backup";
 import { pickBackupText, shareBackup, shareCsv, sharePdf } from "@/lib/khodroyar/files";
 import { restoreBackup } from "@/lib/khodroyar/backup";
@@ -25,7 +28,8 @@ const MODES: { mode: AppearanceMode; label: string }[] = [
 export default function SettingsScreen() {
   const palette = usePalette();
   const router = useRouter();
-  const { mode, setMode } = useAppearance();
+  const { mode, setMode, themeId, activeThemeId, setThemeId } = useAppearance();
+  const { profile, resetProfile } = useProfile();
   const { isPro } = usePro();
   const { data, preferences, setNotificationsEnabled, replaceData } = useGarageStore();
   const [paywall, setPaywall] = useState(false);
@@ -96,6 +100,28 @@ export default function SettingsScreen() {
       <PageHeader eyebrow="خودرویار" title="بیشتر" subtitle="ظاهر، اعلان‌ها، پشتیبان و اشتراک" />
 
       <Card>
+        {profile ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="حساب کاربری" onPress={() => router.push("/profile" as Href)} style={styles.proHead}>
+            <Avatar avatar={profile.avatar} size={52} />
+            <View style={styles.rowText}>
+              <Text style={[styles.rowTitle, { color: palette.ink }]}>{profile.name}</Text>
+              <Text style={[styles.rowSub, { color: palette.muted }]}>@{profile.username} · ویرایش حساب و رمز</Text>
+            </View>
+            <AppIcon name="chevron-left" size={18} color={palette.muted} />
+          </Pressable>
+        ) : (
+          <View style={styles.proHead}>
+            <AppIcon name="account-circle-outline" size={44} color={palette.muted} />
+            <View style={styles.rowText}>
+              <Text style={[styles.rowTitle, { color: palette.ink }]}>حساب کاربری ندارید</Text>
+              <Text style={[styles.rowSub, { color: palette.muted }]}>با نام کاربری و رمز، اپ را قفل کنید.</Text>
+            </View>
+            <AppButton label="ساخت حساب" compact tone="soft" onPress={resetProfile} />
+          </View>
+        )}
+      </Card>
+
+      <Card>
         <View style={styles.proHead}>
           <AppIcon name={isPro ? "star-circle" : "star-circle-outline"} size={26} color={palette.amber} />
           <View style={styles.rowText}>
@@ -108,8 +134,27 @@ export default function SettingsScreen() {
 
       {notice ? <Notice text={notice} /> : null}
 
-      <SectionHeading title="ظاهر" />
+      <SectionHeading title="تم و ظاهر" />
       <Card>
+        <View style={styles.themeGrid}>
+          {THEMES.map((theme) => {
+            const selected = themeId === theme.id;
+            const locked = theme.pro && !isPro;
+            return (
+              <Pressable key={theme.id} accessibilityRole="button" accessibilityLabel={`تم ${theme.name}`} accessibilityState={{ selected }}
+                onPress={() => { if (locked) setPaywall(true); else setThemeId(theme.id); }}
+                style={[styles.themeTile, { borderColor: selected ? palette.accent : palette.line, backgroundColor: palette.surfaceAlt }]}>
+                <View style={[styles.swatch, { backgroundColor: theme.swatch }]}>
+                  <AppIcon name={locked ? "lock" : selected ? "check" : theme.pro ? "car-sports" : "palette-outline"} size={20} color="#FFFFFF" />
+                </View>
+                <Text style={[styles.rowTitle, { color: palette.ink, fontSize: 12 }]}>{theme.name}</Text>
+                <Text style={[styles.rowSub, { color: palette.muted, fontSize: 10, lineHeight: 15 }]} numberOfLines={2}>{theme.pro ? "پرو · " : ""}{theme.caption}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {themeId !== activeThemeId ? <Text style={[styles.rowSub, { color: palette.muted }]}>تم پرو انتخاب‌شده تا فعال‌شدن اشتراک اعمال نمی‌شود.</Text> : null}
+        <Text style={[styles.rowTitle, { color: palette.ink, marginTop: 4 }]}>حالت روشنایی</Text>
         <ChipRow>
           {MODES.map((item) => (
             <ChoiceChip key={item.mode} label={item.label} selected={mode === item.mode} onPress={() => setMode(item.mode)} />
@@ -168,5 +213,8 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontSize: 14, fontWeight: "700", textAlign: "right", writingDirection: "rtl" },
   rowSub: { fontSize: 12, lineHeight: 19, textAlign: "right", writingDirection: "rtl" },
+  themeGrid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 9 },
+  themeTile: { width: "31%", flexGrow: 1, borderWidth: 2, borderRadius: 16, padding: 10, gap: 5, alignItems: "center" },
+  swatch: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   proHead: { flexDirection: "row-reverse", alignItems: "center", gap: 12, marginBottom: 12 },
 });

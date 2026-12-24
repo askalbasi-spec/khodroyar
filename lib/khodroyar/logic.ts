@@ -1,4 +1,4 @@
-import { getPersianMonthKey, localDateToIso, toPersianDigits } from "./format";
+import { addMonthsToIsoDate, getPersianMonthKey, localDateToIso, toPersianDigits } from "./format";
 import type { LocalGarageData, ReminderState, Vehicle, VehicleEntry, VehicleReminder } from "./types";
 
 const DAY_MS = 86_400_000;
@@ -202,15 +202,94 @@ export function getNearestActiveReminder(
 export interface ServiceTemplate {
   id: string;
   title: string;
+  /** 0 یعنی فقط زمانی (ماه) */
   intervalKm: number;
+  /** 0 یعنی فقط کیلومتری */
   intervalMonths: number;
+  icon: string;
+  /** دستهٔ سابقه هنگام ثبت انجام کار */
+  category: string;
   note: string;
 }
 
-/** Suggested generic intervals only; the vehicle's owner's manual takes precedence. */
+/** بازه‌های عمومی و پیشنهادی؛ دفترچهٔ راهنمای همان خودرو و نظر متخصص اولویت دارد. */
 export const SERVICE_TEMPLATES: ServiceTemplate[] = [
-  { id: "engine-oil", title: "تعویض روغن و فیلتر روغن", intervalKm: 5_000, intervalMonths: 6, note: "بازهٔ پیشنهادی عمومی؛ با دفترچهٔ خودرو تطبیق دهید." },
-  { id: "air-filter", title: "بازبینی فیلتر هوا", intervalKm: 10_000, intervalMonths: 12, note: "شرایط گردوغبار می‌تواند فاصله را کوتاه کند." },
-  { id: "brake-check", title: "بازبینی لنت و ترمز", intervalKm: 10_000, intervalMonths: 12, note: "بازبینی دوره‌ای؛ تعویض با نظر متخصص." },
-  { id: "timing-belt", title: "بازبینی تسمهٔ تایم", intervalKm: 60_000, intervalMonths: 36, note: "فاصلهٔ تعویض کاملاً وابسته به مدل و موتور است." },
+  { id: "engine-oil", title: "تعویض روغن موتور و فیلتر روغن", intervalKm: 5_000, intervalMonths: 6, icon: "oil", category: "روغن و فیلتر", note: "بسته به نوع روغن ۵ تا ۱۰ هزار کیلومتر؛ با دفترچه تطبیق دهید." },
+  { id: "gearbox-oil", title: "تعویض روغن گیربکس", intervalKm: 40_000, intervalMonths: 36, icon: "cog-outline", category: "سرویس دوره‌ای", note: "دستی و اتوماتیک فرق دارد؛ مدل خودرو را در نظر بگیرید." },
+  { id: "timing-belt", title: "تعویض تسمهٔ تایم", intervalKm: 60_000, intervalMonths: 48, icon: "cog-clockwise", category: "سرویس دوره‌ای", note: "پارگی تسمهٔ تایم می‌تواند به موتور آسیب جدی بزند؛ دقیق رعایت کنید." },
+  { id: "belts", title: "تعویض تسمهٔ دینام و ملحقات", intervalKm: 60_000, intervalMonths: 48, icon: "engine-outline", category: "سرویس دوره‌ای", note: "همراه تسمهٔ تایم بازدید شود." },
+  { id: "brake-pads", title: "تعویض لنت ترمز", intervalKm: 30_000, intervalMonths: 24, icon: "car-brake-alert", category: "ترمز", note: "عمر لنت به سبک رانندگی وابسته است؛ صدای ساییدگی را جدی بگیرید." },
+  { id: "brake-fluid", title: "تعویض روغن ترمز", intervalKm: 40_000, intervalMonths: 24, icon: "water-outline", category: "ترمز", note: "روغن ترمز رطوبت جذب می‌کند؛ زمان‌محور هم هست." },
+  { id: "tires", title: "تعویض لاستیک‌ها", intervalKm: 50_000, intervalMonths: 60, icon: "tire", category: "لاستیک", note: "عمق آج و تاریخ تولید لاستیک را هم بازرسی کنید." },
+  { id: "tire-rotate", title: "جابه‌جایی و بادِ لاستیک‌ها", intervalKm: 10_000, intervalMonths: 6, icon: "rotate-3d-variant", category: "لاستیک", note: "برای فرسایش یکنواخت." },
+  { id: "alignment", title: "بالانس و تنظیم زاویهٔ چرخ‌ها", intervalKm: 15_000, intervalMonths: 12, icon: "axis-arrow", category: "لاستیک", note: "بعد از برخورد با دست‌انداز شدید زودتر انجام شود." },
+  { id: "spark-plugs", title: "تعویض شمع‌ها", intervalKm: 30_000, intervalMonths: 24, icon: "flash-outline", category: "سرویس دوره‌ای", note: "شمع پلاتینیومی/ایریدیومی عمر بیشتری دارد." },
+  { id: "air-filter", title: "تعویض فیلتر هوا", intervalKm: 10_000, intervalMonths: 12, icon: "air-filter", category: "روغن و فیلتر", note: "در مسیرهای خاکی کوتاه‌تر کنید." },
+  { id: "fuel-filter", title: "تعویض فیلتر بنزین", intervalKm: 20_000, intervalMonths: 24, icon: "gas-station-outline", category: "روغن و فیلتر", note: "" },
+  { id: "cabin-filter", title: "تعویض فیلتر کابین (کولر)", intervalKm: 15_000, intervalMonths: 12, icon: "fan", category: "روغن و فیلتر", note: "" },
+  { id: "coolant", title: "تعویض ضدیخ و مایع خنک‌کننده", intervalKm: 40_000, intervalMonths: 24, icon: "thermometer-water", category: "سرویس دوره‌ای", note: "" },
+  { id: "battery", title: "تعویض باتری", intervalKm: 0, intervalMonths: 36, icon: "car-battery", category: "باتری", note: "عمر معمول ۳ تا ۴ سال؛ پیش از زمستان تست شود." },
+  { id: "wipers", title: "تعویض تیغهٔ برف‌پاک‌کن", intervalKm: 0, intervalMonths: 12, icon: "wiper", category: "سایر سرویس", note: "" },
+  { id: "shocks", title: "بازبینی/تعویض کمک‌فنرها", intervalKm: 80_000, intervalMonths: 60, icon: "car-traction-control", category: "سایر سرویس", note: "" },
 ];
+
+export function getServiceTemplate(id: string | undefined): ServiceTemplate | undefined {
+  return SERVICE_TEMPLATES.find((template) => template.id === id);
+}
+
+export function isPmReminder(reminder: VehicleReminder): boolean {
+  return reminder.kind === "service" && (Boolean(reminder.intervalKm) || Boolean(reminder.intervalMonths));
+}
+
+/** سررسید یک آیتم PM از آخرین انجام (کیلومتر و تاریخ). */
+export function computePmDue(
+  intervalKm: number | undefined,
+  intervalMonths: number | undefined,
+  lastDoneKm: number,
+  lastDoneDate: string,
+): { dueKm?: number; dueDate?: string; baseKm?: number } {
+  const dueKm = intervalKm && intervalKm > 0 ? lastDoneKm + intervalKm : undefined;
+  const dueDate = intervalMonths && intervalMonths > 0 ? addMonthsToIsoDate(lastDoneDate, intervalMonths) ?? undefined : undefined;
+  return { dueKm, dueDate, baseKm: dueKm !== undefined ? lastDoneKm : undefined };
+}
+
+/** دورهٔ بعدیِ آیتم PM پس از انجام‌شدن (در کیلومتر و تاریخ انجام واقعی). */
+export function buildNextPmReminder(
+  done: VehicleReminder,
+  doneAtKm: number,
+  doneDate: string,
+  newId: string,
+): VehicleReminder | null {
+  if (!isPmReminder(done)) return null;
+  const due = computePmDue(done.intervalKm, done.intervalMonths, doneAtKm, doneDate);
+  if (due.dueKm === undefined && due.dueDate === undefined) return null;
+  return {
+    id: newId,
+    vehicleId: done.vehicleId,
+    kind: "service",
+    title: done.title,
+    ...due,
+    done: false,
+    intervalKm: done.intervalKm,
+    intervalMonths: done.intervalMonths,
+    templateId: done.templateId,
+  };
+}
+
+export interface PmSummary {
+  overdue: number;
+  soon: number;
+  upcoming: number;
+}
+
+export function summarizePm(reminders: VehicleReminder[], vehicle: Vehicle | undefined, today = localDateToIso()): PmSummary {
+  const summary: PmSummary = { overdue: 0, soon: 0, upcoming: 0 };
+  for (const reminder of reminders) {
+    if (reminder.done || !isPmReminder(reminder)) continue;
+    const state = getReminderState(reminder, vehicle, today);
+    if (state === "overdue") summary.overdue += 1;
+    else if (state === "soon") summary.soon += 1;
+    else summary.upcoming += 1;
+  }
+  return summary;
+}

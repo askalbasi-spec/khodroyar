@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/khodroyar/text";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
@@ -53,6 +53,9 @@ export default function RecordsScreen() {
   const { data, addEntry, deleteEntry } = useGarageStore();
   const { isPro } = usePro();
   const [filter, setFilter] = useState<Filter>("all");
+  const [vehicleFilter, setVehicleFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [form, setForm] = useState<RecordForm>(() => blankForm(data.vehicles[0]?.id, String(data.vehicles[0]?.currentKm ?? "")));
   const [error, setError] = useState("");
@@ -60,9 +63,19 @@ export default function RecordsScreen() {
   const parsedFuelLiters = parseDecimalInput(form.fuelLiters);
   const parsedAmount = parseIntegerInput(form.amount);
 
+  const filterCategories = useMemo(() => {
+    const base = filter === "expense" ? expenseCategories : filter === "service" ? serviceCategories : [...expenseCategories, ...serviceCategories];
+    const extra = data.entries.map((entry) => entry.category).filter((category) => !base.includes(category) && (filter === "all" || data.entries.some((e) => e.category === category && e.kind === filter)));
+    return [...new Set([...base, ...extra])];
+  }, [filter, data.entries]);
   const visibleEntries = useMemo(() => [...data.entries]
     .filter((entry) => filter === "all" || entry.kind === filter)
-    .sort((a, b) => b.date.localeCompare(a.date)), [data.entries, filter]);
+    .filter((entry) => vehicleFilter === "all" || entry.vehicleId === vehicleFilter)
+    .filter((entry) => categoryFilter === "all" || entry.category === categoryFilter)
+    .sort((a, b) => b.date.localeCompare(a.date)), [data.entries, filter, vehicleFilter, categoryFilter]);
+  const activeFilters = (filter !== "all" ? 1 : 0) + (vehicleFilter !== "all" ? 1 : 0) + (categoryFilter !== "all" ? 1 : 0);
+  const filteredTotal = sumEntries(visibleEntries);
+  const clearFilters = () => { setFilter("all"); setVehicleFilter("all"); setCategoryFilter("all"); };
   const thisMonth = sumPersianMonthEntries(data.entries);
   const totalSpend = sumEntries(data.entries);
 
@@ -149,11 +162,43 @@ export default function RecordsScreen() {
         </Card>
       </View>
 
-      <ChipRow>
-        <ChoiceChip label="همه" selected={filter === "all"} onPress={() => setFilter("all")} />
-        <ChoiceChip label="هزینه‌ها" selected={filter === "expense"} onPress={() => setFilter("expense")} icon="receipt-text-outline" />
-        <ChoiceChip label="سرویس‌ها" selected={filter === "service"} onPress={() => setFilter("service")} icon="wrench-outline" />
-      </ChipRow>
+      <Card style={styles.filterCard}>
+        <Pressable accessibilityRole="button" onPress={() => setFiltersOpen((open) => !open)} style={styles.filterHead}>
+          <AppIcon name="filter-variant" size={20} color={palette.accent} />
+          <Text style={styles.filterTitle}>فیلتر سوابق{activeFilters ? ` · ${activeFilters.toLocaleString("fa-IR")} فعال` : ""}</Text>
+          <AppIcon name={filtersOpen ? "chevron-up" : "chevron-down"} size={20} color={palette.muted} />
+        </Pressable>
+        {filtersOpen ? (
+          <View style={styles.filterBody}>
+            <Text style={styles.formLabel}>نوع</Text>
+            <ChipRow>
+              <ChoiceChip label="همه" selected={filter === "all"} onPress={() => { setFilter("all"); setCategoryFilter("all"); }} />
+              <ChoiceChip label="هزینه‌ها" selected={filter === "expense"} onPress={() => { setFilter("expense"); setCategoryFilter("all"); }} icon="receipt-text-outline" />
+              <ChoiceChip label="سرویس‌ها" selected={filter === "service"} onPress={() => { setFilter("service"); setCategoryFilter("all"); }} icon="wrench-outline" />
+            </ChipRow>
+            <Text style={styles.formLabel}>خودرو</Text>
+            <ChipRow>
+              <ChoiceChip label="همهٔ خودروها" selected={vehicleFilter === "all"} onPress={() => setVehicleFilter("all")} />
+              {data.vehicles.map((vehicle) => (
+                <ChoiceChip key={vehicle.id} label={vehicle.name} icon="car-outline" selected={vehicleFilter === vehicle.id} onPress={() => setVehicleFilter(vehicle.id)} />
+              ))}
+            </ChipRow>
+            <Text style={styles.formLabel}>خدمت یا دستهٔ هزینه</Text>
+            <ChipRow>
+              <ChoiceChip label="همه" selected={categoryFilter === "all"} onPress={() => setCategoryFilter("all")} />
+              {filterCategories.map((category) => (
+                <ChoiceChip key={category} label={category} selected={categoryFilter === category} onPress={() => setCategoryFilter(category)} />
+              ))}
+            </ChipRow>
+          </View>
+        ) : null}
+        {activeFilters ? (
+          <View style={styles.filterFoot}>
+            <Text style={styles.filterResult}>{visibleEntries.length.toLocaleString("fa-IR")} مورد · جمع {formatMoney(filteredTotal)}</Text>
+            <Pressable accessibilityRole="button" onPress={clearFilters}><Text style={styles.filterClear}>پاک‌کردن فیلترها</Text></Pressable>
+          </View>
+        ) : null}
+      </Card>
 
       <View style={styles.listBlock}>
         <SectionHeading title="ریز سوابق" />
@@ -199,8 +244,8 @@ export default function RecordsScreen() {
           <EmptyState
             icon={filter === "service" ? "wrench-outline" : "receipt-text-outline"}
             title="موردی در این فهرست نیست"
-            message="هزینه یا سرویس تازه را ثبت کنید تا سابقهٔ خودرو مرتب بماند."
-            action={<AppButton label="ثبت سابقه" icon="plus" onPress={openNew} />}
+            message={activeFilters ? "با این فیلترها سابقه‌ای پیدا نشد." : "هزینه یا سرویس تازه را ثبت کنید تا سابقهٔ خودرو مرتب بماند."}
+            action={activeFilters ? <AppButton label="پاک‌کردن فیلترها" tone="soft" onPress={clearFilters} /> : <AppButton label="ثبت سابقه" icon="plus" onPress={openNew} />}
           />
         )}
       </View>
@@ -275,6 +320,13 @@ const createStyles = (palette: Palette) => StyleSheet.create({
   summaryCardMuted: { backgroundColor: palette.track },
   summaryLabel: { color: palette.muted, fontSize: 11, fontWeight: "600", textAlign: "right", writingDirection: "rtl" },
   summaryValue: { color: palette.ink, fontSize: 15, fontWeight: "800", textAlign: "right", writingDirection: "rtl" },
+  filterCard: { padding: 12, gap: 10 },
+  filterHead: { flexDirection: "row-reverse", alignItems: "center", gap: 9, minHeight: 34 },
+  filterTitle: { flex: 1, color: palette.ink, fontSize: 14, fontWeight: "800", textAlign: "right", writingDirection: "rtl" },
+  filterBody: { gap: 10 },
+  filterFoot: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  filterResult: { color: palette.muted, fontSize: 12, textAlign: "right", writingDirection: "rtl" },
+  filterClear: { color: palette.accent, fontSize: 12, fontWeight: "800", textAlign: "left", writingDirection: "rtl" },
   listBlock: { gap: 11 },
   entryList: { gap: 10 },
   entryCard: { padding: 14, gap: 11 },
