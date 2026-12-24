@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Image } from "expo-image";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/khodroyar/text";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -10,6 +11,7 @@ import { formatDecimal, formatJalaliDate, formatKilometers, formatMoney, jalaliI
 import { sumEntries, sumPersianMonthEntries } from "@/lib/khodroyar/logic";
 import { useGarageStore } from "@/lib/khodroyar/store";
 import { usePro } from "@/lib/khodroyar/pro";
+import { pickReceiptPhoto, removeDocumentFile } from "@/lib/khodroyar/files";
 import { noteUserActionForAds } from "@/lib/khodroyar/ads";
 import type { EntryKind, VehicleEntry } from "@/lib/khodroyar/types";
 
@@ -28,6 +30,7 @@ interface RecordForm {
   fuelLiters: string;
   fuelFull: boolean;
   note: string;
+  receiptUri: string;
 }
 
 function blankForm(vehicleId = "", odometer = ""): RecordForm {
@@ -42,6 +45,7 @@ function blankForm(vehicleId = "", odometer = ""): RecordForm {
     fuelLiters: "",
     fuelFull: true,
     note: "",
+    receiptUri: "",
   };
 }
 
@@ -91,6 +95,21 @@ export default function RecordsScreen() {
     return () => clearTimeout(timeout);
   }, [data.vehicles, quick, router]);
 
+  const [viewReceipt, setViewReceipt] = useState<string | null>(null);
+  const attachReceipt = async () => {
+    try {
+      const uri = await pickReceiptPhoto(form.receiptUri || undefined);
+      if (uri) setForm((current) => ({ ...current, receiptUri: uri }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "انتخاب تصویر انجام نشد.");
+    }
+  };
+  const closeSheet = () => {
+    if (form.receiptUri) removeDocumentFile(form.receiptUri);
+    setForm((current) => ({ ...current, receiptUri: "" }));
+    setSheetVisible(false);
+  };
+
   const openNew = () => {
     const firstVehicle = data.vehicles[0];
     setForm(blankForm(firstVehicle?.id ?? "", firstVehicle ? String(firstVehicle.currentKm) : ""));
@@ -131,13 +150,16 @@ export default function RecordsScreen() {
       fuelLiters: fuelLiters ?? undefined,
       fuelFull: form.category === "سوخت" ? form.fuelFull : undefined,
       note: form.note.trim() || undefined,
+      receiptUri: form.receiptUri || undefined,
     });
     noteUserActionForAds(isPro);
     setSheetVisible(false);
+    setForm((current) => ({ ...current, receiptUri: "" }));
   };
 
   const removeEntry = () => {
     if (!deleting) return;
+    if (deleting.receiptUri) removeDocumentFile(deleting.receiptUri);
     deleteEntry(deleting.id);
     setDeleting(null);
   };
@@ -234,6 +256,12 @@ export default function RecordsScreen() {
                       <Text style={styles.fuelMeta}>{formatDecimal(entry.fuelLiters)} لیتر · هر لیتر {formatMoney(Math.round(entry.amount / entry.fuelLiters))}</Text>
                     ) : null}
                   </View>
+                  {entry.receiptUri ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel="دیدن عکس فاکتور" onPress={() => setViewReceipt(entry.receiptUri ?? null)} style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8 }}>
+                      <Image source={{ uri: entry.receiptUri }} style={{ width: 44, height: 44, borderRadius: 10 }} contentFit="cover" />
+                      <Text style={styles.filterClear}>عکس فاکتور</Text>
+                    </Pressable>
+                  ) : null}
                   {entry.note ? <Text style={styles.note}>{entry.note}</Text> : null}
                   {entry.sample ? <Text style={styles.sampleNote}>نمونهٔ نمایشی</Text> : null}
                 </Card>
@@ -250,7 +278,11 @@ export default function RecordsScreen() {
         )}
       </View>
 
-      <Sheet visible={sheetVisible} title="ثبت هزینه یا سرویس" subtitle="مورد به‌صورت آفلاین روی همین دستگاه ذخیره می‌شود." onClose={() => setSheetVisible(false)}>
+      <Sheet visible={viewReceipt !== null} title="عکس فاکتور" onClose={() => setViewReceipt(null)}>
+        {viewReceipt ? <Image source={{ uri: viewReceipt }} style={{ width: "100%", height: 420, borderRadius: 14 }} contentFit="contain" accessibilityLabel="عکس فاکتور" /> : null}
+      </Sheet>
+
+      <Sheet visible={sheetVisible} title="ثبت هزینه یا سرویس" subtitle="مورد به‌صورت آفلاین روی همین دستگاه ذخیره می‌شود." onClose={closeSheet}>
         <ChipRow>
           <ChoiceChip label="هزینه" selected={form.kind === "expense"} onPress={() => setKind("expense")} icon="receipt-text-outline" />
           <ChoiceChip label="سرویس" selected={form.kind === "service"} onPress={() => setKind("service")} icon="wrench-outline" />
@@ -298,6 +330,10 @@ export default function RecordsScreen() {
           </>
         ) : null}
         <TextField label="تاریخ شمسی" value={form.date} onChangeText={(date) => setForm((current) => ({ ...current, date }))} placeholder="۱۴۰۵/۰۹/۲۸" helperText="سال/ماه/روز را با اسلش وارد کنید." />
+        <View style={{ gap: 8 }}>
+          {form.receiptUri ? <Image source={{ uri: form.receiptUri }} style={{ width: "100%", height: 150, borderRadius: 14 }} contentFit="cover" accessibilityLabel="عکس فاکتور" /> : null}
+          <AppButton label={form.receiptUri ? "تغییر عکس فاکتور" : "پیوست عکس فاکتور (اختیاری)"} icon="paperclip" tone="soft" compact onPress={() => void attachReceipt()} />
+        </View>
         <TextField label="یادداشت (اختیاری)" value={form.note} onChangeText={(note) => setForm((current) => ({ ...current, note }))} placeholder="توضیح کوتاه" multiline />
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <AppButton label="ذخیرهٔ سابقه" icon="check" onPress={saveEntry} />

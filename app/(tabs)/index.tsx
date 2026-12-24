@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/khodroyar/text";
 
 import { Avatar } from "@/components/khodroyar/auth";
+import { VehicleCostReport } from "@/components/khodroyar/VehicleCostReport";
 import { ExpenseAnalytics } from "@/components/khodroyar/ExpenseAnalytics";
 import { AppButton, AppIcon, Card, ChoiceChip, ChipRow, ConfirmSheet, Notice, PageHeader, ScreenShell, SectionHeading, Sheet, StatusBadge, TextField } from "@/components/khodroyar/ui";
 import { usePalette } from "@/lib/khodroyar/appearance";
@@ -146,6 +147,8 @@ export default function HomeScreen() {
           <AppIcon name="chevron-left" size={20} color={pm.overdue > 0 ? palette.coral : palette.muted} />
         </Card>
       </Pressable>
+
+      <VehicleCostReport />
 
       <ExpenseAnalytics entries={data.entries} vehicles={data.vehicles} referenceDate={today} />
 

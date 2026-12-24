@@ -29,6 +29,8 @@ export interface VehicleEntry {
   fuelLiters?: number;
   fuelFull?: boolean;
   note?: string;
+  /** عکس فاکتور (فقط روی همین دستگاه؛ در پشتیبان نمی‌آید) */
+  receiptUri?: string;
   updatedAt?: string;
   sample?: boolean;
 }
@@ -95,6 +97,7 @@ export interface EntryInput {
   fuelLiters?: number;
   fuelFull?: boolean;
   note?: string;
+  receiptUri?: string;
 }
 
 export interface ReminderInput {

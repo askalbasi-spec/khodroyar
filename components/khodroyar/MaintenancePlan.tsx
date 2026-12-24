@@ -5,7 +5,7 @@ import { AppButton, AppIcon, Card, ChoiceChip, ChipRow, ConfirmSheet, EmptyState
 import { Text } from "./text";
 import { usePalette } from "@/lib/khodroyar/appearance";
 import { formatJalaliDate, formatKilometers, formatNumber, jalaliInputForDate, localDateToIso, normalizeDigits, parseIntegerInput, parseJalaliDate } from "@/lib/khodroyar/format";
-import { buildNextPmReminder, computePmDue, getReminderState, getReminderStateLabel, getServiceProgress, getServiceTemplate, getSortedReminders, isPmReminder, SERVICE_TEMPLATES, summarizePm, type ServiceTemplate } from "@/lib/khodroyar/logic";
+import { buildNextPmReminder, computePmDue, getReminderState, getDailyKmRate, getReminderStateLabel, getServiceProgress, getServiceTemplate, getSortedReminders, isPmReminder, predictDueDateByUsage, SERVICE_TEMPLATES, summarizePm, type ServiceTemplate } from "@/lib/khodroyar/logic";
 import { cancelLocalReminder, scheduleDateReminder } from "@/lib/khodroyar/notifications";
 import type { Palette } from "@/lib/khodroyar/palette";
 import { useGarageStore } from "@/lib/khodroyar/store";
@@ -56,6 +56,7 @@ export function MaintenancePlan() {
     ? getSortedReminders(data.reminders.filter((r) => r.vehicleId === vehicle.id && !r.done && isPmReminder(r)), data.vehicles)
     : [], [data.reminders, data.vehicles, vehicle]);
   const summary = useMemo(() => summarizePm(items, vehicle), [items, vehicle]);
+  const kmPerDay = useMemo(() => (vehicle ? getDailyKmRate(data.entries, vehicle.id) : null), [data.entries, vehicle]);
   const usedTemplates = new Set(items.map((item) => item.templateId).filter(Boolean));
   const available = SERVICE_TEMPLATES.filter((template) => !usedTemplates.has(template.id));
 
@@ -191,6 +192,7 @@ export function MaintenancePlan() {
             const state = getReminderState(item, vehicle);
             const progress = getServiceProgress(item, vehicle);
             const template = getServiceTemplate(item.templateId);
+            const predicted = predictDueDateByUsage(item, vehicle, kmPerDay);
             const tone = state === "overdue" ? "overdue" : state === "soon" ? "soon" : "neutral";
             return (
               <Card key={item.id} style={styles.itemCard}>
@@ -211,6 +213,9 @@ export function MaintenancePlan() {
                     </View>
                     <View style={styles.track}><View style={[styles.fill, { width: `${progress.percent}%`, backgroundColor: progress.percent >= 100 ? palette.coral : progress.percent >= 80 ? palette.amber : palette.accent }]} /></View>
                   </View>
+                ) : null}
+                {predicted ? (
+                  <View style={styles.dateRow}><AppIcon name="chart-timeline-variant" size={15} color={palette.accent} /><Text style={styles.itemSub}>با روند رانندگی شما (حدود {formatNumber(Math.round((kmPerDay ?? 0) * 30))} کیلومتر در ماه) حدود {formatJalaliDate(predicted)}</Text></View>
                 ) : null}
                 {item.dueDate ? (
                   <View style={styles.dateRow}><AppIcon name="calendar-outline" size={15} color={palette.muted} /><Text style={styles.itemSub}>سررسید زمانی: {formatJalaliDate(item.dueDate)}</Text></View>

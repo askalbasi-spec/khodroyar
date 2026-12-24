@@ -135,3 +135,33 @@ describe("PM maintenance plan", () => {
     expect(getServiceTemplate("timing-belt")?.intervalKm).toBe(60_000);
   });
 });
+
+import { getDailyKmRate, getVehicleCostReport, predictDueDateByUsage } from "../lib/khodroyar/logic";
+
+describe("usage prediction and cost report", () => {
+  const e = (id: string, date: string, odometer: number, amount = 100, category = "سوخت", kind: "expense" | "service" = "expense") =>
+    ({ id, vehicleId: "v1", kind, title: id, category, amount, date, odometer }) as VehicleEntry;
+  const entries = [e("a", "2026-11-01", 10_000), e("b", "2026-12-01", 11_500, 200, "تعمیر", "service")];
+
+  it("estimates km per day and needs enough data", () => {
+    expect(getDailyKmRate(entries, "v1", "2026-12-10")).toBeCloseTo(50, 1);
+    expect(getDailyKmRate([e("a", "2026-12-01", 100), e("b", "2026-12-05", 400)], "v1", "2026-12-10")).toBeNull();
+    expect(getDailyKmRate([e("a", "2026-11-01", 100)], "v1", "2026-12-10")).toBeNull();
+  });
+
+  it("predicts the due date from the rate", () => {
+    const vehicle = { id: "v1", name: "x", currentKm: 11_500, createdAt: "2026-01-01" } as Vehicle;
+    const r = { id: "r", vehicleId: "v1", kind: "service", title: "t", done: false, dueKm: 12_000 } as VehicleReminder;
+    expect(predictDueDateByUsage(r, vehicle, 50, "2026-12-10")).toBe("2026-12-20");
+    expect(predictDueDateByUsage({ ...r, dueKm: 11_000 }, vehicle, 50, "2026-12-10")).toBe("2026-12-10");
+    expect(predictDueDateByUsage(r, vehicle, null, "2026-12-10")).toBeNull();
+    expect(predictDueDateByUsage({ ...r, dueKm: undefined }, vehicle, 50, "2026-12-10")).toBeNull();
+  });
+
+  it("builds a per-vehicle cost report", () => {
+    const report = getVehicleCostReport(entries, "v1");
+    expect(report).toMatchObject({ total: 300, fuel: 100, service: 200, other: 0, distance: 1500, count: 2 });
+    expect(report.topCategories[0]).toEqual({ category: "تعمیر", amount: 200 });
+    expect(getVehicleCostReport(entries, "none")).toMatchObject({ total: 0, costPerKm: null, count: 0 });
+  });
+});

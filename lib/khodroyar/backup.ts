@@ -77,7 +77,7 @@ export function toPortableData(data: LocalGarageData): LocalGarageData {
   return {
     ...data,
     vehicles: data.vehicles.filter((item) => !item.sample),
-    entries: data.entries.filter((item) => !item.sample),
+    entries: data.entries.filter((item) => !item.sample).map(({ receiptUri: _r, ...rest }) => rest),
     reminders: data.reminders.filter((item) => !item.sample).map(({ notificationId: _n, ...rest }) => rest),
     documents: data.documents.filter((item) => !item.sample).map((item) => ({ ...item, localUri: "" })),
   };

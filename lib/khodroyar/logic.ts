@@ -293,3 +293,65 @@ export function summarizePm(reminders: VehicleReminder[], vehicle: Vehicle | und
   }
   return summary;
 }
+
+const isoToDays = (iso: string) => Math.floor(Date.parse(`${iso}T00:00:00Z`) / DAY_MS);
+const daysToIso = (days: number) => new Date(days * DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * میانگین کیلومتر در روز از ثبت‌های کیلومترشمار خودرو (۱۸۰ روز اخیر در صورت کافی بودن داده).
+ * با دادهٔ ناکافی (کمتر از ۱۴ روز یا ۵۰ کیلومتر) null برمی‌گرداند تا پیش‌بینی گمراه‌کننده نباشد.
+ */
+export function getDailyKmRate(entries: VehicleEntry[], vehicleId: string, today = localDateToIso()): number | null {
+  const points = entries
+    .filter((entry) => entry.vehicleId === vehicleId && Number.isFinite(entry.odometer) && entry.odometer > 0 && entry.date <= today)
+    .map((entry) => ({ day: isoToDays(entry.date), km: entry.odometer }));
+  if (points.length < 2) return null;
+  const recent = points.filter((point) => point.day >= isoToDays(today) - 180);
+  const used = recent.length >= 2 ? recent : points;
+  const first = used.reduce((a, b) => (b.day < a.day ? b : a));
+  const last = used.reduce((a, b) => (b.day > a.day ? b : a));
+  const days = last.day - first.day;
+  const km = Math.max(...used.map((p) => p.km)) - Math.min(...used.map((p) => p.km));
+  if (days < 14 || km < 50) return null;
+  return km / days;
+}
+
+/** تاریخ تقریبی رسیدن به سررسید کیلومتری با نرخ مصرف فعلی (میلادی ISO) یا null. */
+export function predictDueDateByUsage(reminder: VehicleReminder, vehicle: Vehicle | undefined, kmPerDay: number | null, today = localDateToIso()): string | null {
+  if (!vehicle || reminder.dueKm === undefined || !kmPerDay || kmPerDay <= 0) return null;
+  const remaining = reminder.dueKm - vehicle.currentKm;
+  if (remaining <= 0) return today;
+  const days = Math.ceil(remaining / kmPerDay);
+  return days > 3650 ? null : daysToIso(isoToDays(today) + days);
+}
+
+export interface VehicleCostReport {
+  total: number;
+  fuel: number;
+  service: number;
+  other: number;
+  distance: number;
+  costPerKm: number | null;
+  litersPer100Km: number | null;
+  topCategories: { category: string; amount: number }[];
+  count: number;
+}
+
+export function getVehicleCostReport(entries: VehicleEntry[], vehicleId: string): VehicleCostReport {
+  const list = entries.filter((entry) => entry.vehicleId === vehicleId);
+  const priced = list.filter((entry) => entry.amount > 0);
+  const total = sumEntries(list);
+  const fuel = sumEntries(list.filter((entry) => entry.category === "سوخت"));
+  const service = sumEntries(list.filter((entry) => entry.kind === "service"));
+  const readings = priced.map((entry) => entry.odometer);
+  const distance = readings.length >= 2 ? Math.max(...readings) - Math.min(...readings) : 0;
+  const byCategory = new Map<string, number>();
+  for (const entry of list) byCategory.set(entry.category, (byCategory.get(entry.category) ?? 0) + entry.amount);
+  return {
+    total, fuel, service, other: Math.max(0, total - fuel - service), distance,
+    costPerKm: distance > 0 ? Math.round(total / distance) : null,
+    litersPer100Km: getFuelConsumption(entries, vehicleId),
+    topCategories: [...byCategory.entries()].filter(([, amount]) => amount > 0).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([category, amount]) => ({ category, amount })),
+    count: list.length,
+  };
+}
