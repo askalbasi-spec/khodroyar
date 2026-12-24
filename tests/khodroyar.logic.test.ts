@@ -165,3 +165,18 @@ describe("usage prediction and cost report", () => {
     expect(getVehicleCostReport(entries, "none")).toMatchObject({ total: 0, costPerKm: null, count: 0 });
   });
 });
+
+import { planAlarmTimes } from "../lib/khodroyar/alarm-plan";
+
+describe("alarm plan", () => {
+  const now = new Date(2026, 11, 20, 12, 0).getTime();
+  it("schedules the due day and the lead day at the chosen hour", () => {
+    const plans = planAlarmTimes("2026-12-30", { hour: 9, leadDays: 3 }, now);
+    expect(plans.map((p) => [p.lead, p.date.getDate(), p.date.getHours()])).toEqual([[0, 30, 9], [3, 27, 9]]);
+  });
+  it("drops times already in the past and handles no lead", () => {
+    expect(planAlarmTimes("2026-12-21", { hour: 9, leadDays: 3 }, now).map((p) => p.lead)).toEqual([0]);
+    expect(planAlarmTimes("2026-12-20", { hour: 9, leadDays: 0 }, now)).toEqual([]);
+    expect(planAlarmTimes("bad", { hour: 9, leadDays: 1 }, now)).toEqual([]);
+  });
+});

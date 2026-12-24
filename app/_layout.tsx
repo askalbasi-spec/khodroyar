@@ -26,6 +26,8 @@ import { AppearanceProvider, useAppearance } from "@/lib/khodroyar/appearance";
 import { ProProvider } from "@/lib/khodroyar/pro";
 import { ProfileProvider, useProfile } from "@/lib/khodroyar/profile";
 import { LoginScreen, WelcomeScreen } from "@/components/khodroyar/auth";
+import { ExitGuard } from "@/components/khodroyar/ExitGuard";
+import { NotificationSync } from "@/components/khodroyar/NotificationSync";
 import { Notice } from "@/components/khodroyar/ui";
 
 // چینش اپ به‌صورت دستی RTL نوشته شده (row-reverse)؛ RTL خودکار سیستم باعث دوبار وارونه‌شدن می‌شود.
@@ -57,6 +59,8 @@ function AppChrome() {
         <Stack.Screen name="report" />
         <Stack.Screen name="oauth/callback" />
       </Stack>
+      <NotificationSync />
+      <ExitGuard />
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
     </View>
   );

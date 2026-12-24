@@ -10,7 +10,7 @@ import { mergeGarageData, toCloudSnapshot } from "./sync";
 const STORAGE_KEY = "khodroyar.local.v1";
 const PREFERENCES_KEY = "khodroyar.preferences.v1";
 const CLOUD_LINK_KEY = "khodroyar.family-link.v1";
-const DEFAULT_PREFERENCES: GaragePreferences = { notificationsEnabled: true };
+const DEFAULT_PREFERENCES: GaragePreferences = { notificationsEnabled: true, alarmHour: 9, leadDays: 1, weeklyKmNudge: false };
 
 export type FamilyLink = { id: string; name: string; role: "owner" | "editor" | "viewer"; revision: number };
 export type SyncStatus = "local" | "syncing" | "synced" | "offline" | "conflict";
@@ -38,6 +38,7 @@ type GarageStore = {
   deleteDocument: (id: string) => void;
   replaceData: (data: unknown) => boolean;
   setNotificationsEnabled: (enabled: boolean) => void;
+  updatePreferences: (patch: Partial<GaragePreferences>) => void;
   connectFamily: (link: FamilyLink, remoteData: unknown) => Promise<boolean>;
   disconnectFamily: () => Promise<void>;
   syncNow: () => Promise<void>;
@@ -197,7 +198,12 @@ export function KhodroyarProvider({ children }: { children: React.ReactNode }) {
       if (preferencesRaw) {
         try {
           const parsed = JSON.parse(preferencesRaw) as Partial<GaragePreferences>;
-          if (typeof parsed.notificationsEnabled === "boolean") setPreferences({ notificationsEnabled: parsed.notificationsEnabled });
+          setPreferences({
+            notificationsEnabled: typeof parsed.notificationsEnabled === "boolean" ? parsed.notificationsEnabled : DEFAULT_PREFERENCES.notificationsEnabled,
+            alarmHour: Number.isInteger(parsed.alarmHour) && (parsed.alarmHour as number) >= 0 && (parsed.alarmHour as number) <= 23 ? (parsed.alarmHour as number) : DEFAULT_PREFERENCES.alarmHour,
+            leadDays: Number.isInteger(parsed.leadDays) && (parsed.leadDays as number) >= 0 && (parsed.leadDays as number) <= 30 ? (parsed.leadDays as number) : DEFAULT_PREFERENCES.leadDays,
+            weeklyKmNudge: typeof parsed.weeklyKmNudge === "boolean" ? parsed.weeklyKmNudge : DEFAULT_PREFERENCES.weeklyKmNudge,
+          });
         } catch { /* Keep safe defaults. */ }
       }
       let stored: LocalGarageData | null = null;
@@ -276,11 +282,14 @@ export function KhodroyarProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [persistData, schedulePush]);
 
-  const setNotificationsEnabled = useCallback((enabled: boolean) => {
-    const next = { notificationsEnabled: enabled };
-    setPreferences(next);
-    writeQueue.current = writeQueue.current.then(() => AsyncStorage.setItem(PREFERENCES_KEY, JSON.stringify(next))).catch(() => undefined);
+  const updatePreferences = useCallback((patch: Partial<GaragePreferences>) => {
+    setPreferences((current) => {
+      const next = { ...current, ...patch };
+      writeQueue.current = writeQueue.current.then(() => AsyncStorage.setItem(PREFERENCES_KEY, JSON.stringify(next))).catch(() => undefined);
+      return next;
+    });
   }, []);
+  const setNotificationsEnabled = useCallback((enabled: boolean) => updatePreferences({ notificationsEnabled: enabled }), [updatePreferences]);
 
   const connectFamily = useCallback(async (link: FamilyLink, remoteData: unknown) => {
     const remote = migrateLocalGarageData(remoteData);
@@ -316,7 +325,7 @@ export function KhodroyarProvider({ children }: { children: React.ReactNode }) {
   }, [commit]);
 
   const hasSampleData = data.vehicles.some((item) => item.sample) || data.entries.some((item) => item.sample) || data.reminders.some((item) => item.sample) || data.documents.some((item) => item.sample);
-  const value = useMemo<GarageStore>(() => ({ data, hydrated, hasSampleData, preferences, familyLink, syncStatus, storageError, dismissStorageError, addVehicle, updateVehicle, deleteVehicle, addEntry, deleteEntry, addReminder, updateReminder, deleteReminder, addDocument, updateDocument, deleteDocument, replaceData, setNotificationsEnabled, connectFamily, disconnectFamily, syncNow, clearSampleData }), [data, hydrated, hasSampleData, preferences, familyLink, syncStatus, storageError, dismissStorageError, addVehicle, updateVehicle, deleteVehicle, addEntry, deleteEntry, addReminder, updateReminder, deleteReminder, addDocument, updateDocument, deleteDocument, replaceData, setNotificationsEnabled, connectFamily, disconnectFamily, syncNow, clearSampleData]);
+  const value = useMemo<GarageStore>(() => ({ data, hydrated, hasSampleData, preferences, familyLink, syncStatus, storageError, dismissStorageError, addVehicle, updateVehicle, deleteVehicle, addEntry, deleteEntry, addReminder, updateReminder, deleteReminder, addDocument, updateDocument, deleteDocument, replaceData, setNotificationsEnabled, updatePreferences, connectFamily, disconnectFamily, syncNow, clearSampleData }), [data, hydrated, hasSampleData, preferences, familyLink, syncStatus, storageError, dismissStorageError, addVehicle, updateVehicle, deleteVehicle, addEntry, deleteEntry, addReminder, updateReminder, deleteReminder, addDocument, updateDocument, deleteDocument, replaceData, setNotificationsEnabled, updatePreferences, connectFamily, disconnectFamily, syncNow, clearSampleData]);
   return <GarageStoreContext.Provider value={value}>{children}</GarageStoreContext.Provider>;
 }
 

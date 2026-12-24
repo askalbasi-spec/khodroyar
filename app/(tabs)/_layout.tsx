@@ -60,7 +60,7 @@ export default function TabLayout() {
             title: tab.title,
             tabBarAccessibilityLabel: tab.title,
             tabBarLabel: ({ color }) => (
-              <Text numberOfLines={1} allowFontScaling={false} style={{ color, fontSize: 10.5, fontFamily: "Plex_600SemiBold", textAlign: "center", writingDirection: "rtl", marginTop: 1 }}>
+              <Text numberOfLines={1} allowFontScaling={false} style={{ color, fontSize: 11.5, fontFamily: "Plex_600SemiBold", textAlign: "center", writingDirection: "rtl", marginTop: 1 }}>
                 {tab.title}
               </Text>
             ),

@@ -9,6 +9,7 @@ import { AppButton, AppIcon, Card, ChoiceChip, ChipRow, ConfirmSheet, Notice, Pa
 import { useAppearance, type AppearanceMode } from "@/lib/khodroyar/appearance";
 import { THEMES } from "@/lib/khodroyar/palette";
 import { useProfile } from "@/lib/khodroyar/profile";
+import { testAlarm } from "@/lib/khodroyar/notifications";
 import { BackupError, MIN_PASSPHRASE_LENGTH } from "@/lib/khodroyar/backup";
 import { pickBackupText, shareBackup, shareCsv, sharePdf } from "@/lib/khodroyar/files";
 import { restoreBackup } from "@/lib/khodroyar/backup";
@@ -31,7 +32,7 @@ export default function SettingsScreen() {
   const { mode, setMode, themeId, activeThemeId, setThemeId } = useAppearance();
   const { profile, resetProfile } = useProfile();
   const { isPro } = usePro();
-  const { data, preferences, setNotificationsEnabled, replaceData } = useGarageStore();
+  const { data, preferences, setNotificationsEnabled, updatePreferences, replaceData } = useGarageStore();
   const [paywall, setPaywall] = useState(false);
   const [busy, setBusy] = useState<Busy>("");
   const [notice, setNotice] = useState("");
@@ -162,13 +163,29 @@ export default function SettingsScreen() {
         </ChipRow>
       </Card>
 
-      <SectionHeading title="اعلان‌ها" />
+      <SectionHeading title="آلارم و اعلان‌ها" />
       <Card>
         <ChipRow>
-          <ChoiceChip label="اعلان یادآوری روشن" selected={preferences.notificationsEnabled} onPress={() => setNotificationsEnabled(true)} />
+          <ChoiceChip label="آلارم موعدها روشن" icon="alarm" selected={preferences.notificationsEnabled} onPress={() => setNotificationsEnabled(true)} />
           <ChoiceChip label="خاموش" selected={!preferences.notificationsEnabled} onPress={() => setNotificationsEnabled(false)} />
         </ChipRow>
-        <Text style={[styles.rowSub, { color: palette.muted }]}>اعلان فقط برای یادآورهای دارای تاریخ و ساعت ۹ صبح همان روز است. هشدار کیلومتری هنگام بازشدن اپ یا ثبت کیلومتر جدید بررسی می‌شود.</Text>
+        <Text style={[styles.rowTitle, { color: palette.ink }]}>ساعت آلارم روز موعد</Text>
+        <ChipRow>
+          {[7, 8, 9, 10, 12, 16, 18, 20].map((hour) => (
+            <ChoiceChip key={hour} label={`${hour.toLocaleString("fa-IR")}:۰۰`} selected={preferences.alarmHour === hour} onPress={() => updatePreferences({ alarmHour: hour })} />
+          ))}
+        </ChipRow>
+        <Text style={[styles.rowTitle, { color: palette.ink }]}>پیش‌هشدار</Text>
+        <ChipRow>
+          {[0, 1, 3, 7].map((days) => (
+            <ChoiceChip key={days} label={days === 0 ? "فقط روز موعد" : `${days.toLocaleString("fa-IR")} روز قبل`} selected={preferences.leadDays === days} onPress={() => updatePreferences({ leadDays: days })} />
+          ))}
+        </ChipRow>
+        <ChipRow>
+          <ChoiceChip label="یادآور هفتگی ثبت کیلومتر (جمعه ۱۸:۰۰)" icon="speedometer" selected={preferences.weeklyKmNudge} onPress={() => updatePreferences({ weeklyKmNudge: !preferences.weeklyKmNudge })} />
+        </ChipRow>
+        <AppButton label="آزمایش آلارم (۵ ثانیه بعد)" icon="bell-ring-outline" tone="soft" compact onPress={() => void (async () => { setNotice((await testAlarm()) ? "آلارم آزمایشی تا ۵ ثانیهٔ دیگر می‌آید؛ اپ را ببندید یا صفحهٔ دیگری بروید." : "اجازهٔ اعلان داده نشده یا اعلان در این دستگاه ممکن نیست."); })()} />
+        <Text style={[styles.rowSub, { color: palette.muted }]}>آلارم روز موعد با صدا و لرزش در ساعت انتخابی می‌آید. موعد کیلومتری هم هنگام نزدیک‌شدن یا رسیدن، یک‌بار هشدار می‌دهد. اگر آلارم دیر آمد، در تنظیمات گوشی برای خودرویار «بهینه‌سازی باتری» را خاموش و مجوز «آلارم‌ها و یادآورها» را روشن کنید.</Text>
       </Card>
 
       <SectionHeading title="داده‌ها و اسناد" />

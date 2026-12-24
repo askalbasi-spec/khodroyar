@@ -128,6 +128,12 @@ export interface VehicleDocumentInput {
 
 export interface GaragePreferences {
   notificationsEnabled: boolean;
+  /** ساعت آلارم موعد (۰ تا ۲۳) */
+  alarmHour: number;
+  /** هشدار پیش از موعد، به روز (۰ یعنی فقط خود روز موعد) */
+  leadDays: number;
+  /** یادآور هفتگی برای به‌روزرسانی کیلومتر */
+  weeklyKmNudge: boolean;
 }
 
 export function migrateLocalGarageData(value: unknown): LocalGarageData | null {
