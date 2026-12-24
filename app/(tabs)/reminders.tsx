@@ -6,7 +6,7 @@ import { useRouter } from "expo-router";
 import { AppButton, AppIcon, Card, ChoiceChip, ChipRow, ConfirmSheet, EmptyState, IconButton, Notice, PageHeader, ScreenShell, SectionHeading, Sheet, StatusBadge, TextField } from "@/components/khodroyar/ui";
 import { usePalette } from "@/lib/khodroyar/appearance";
 import type { Palette } from "@/lib/khodroyar/palette";
-import { formatJalaliDate, formatKilometers, normalizeDigits, parseIntegerInput, parseJalaliDate } from "@/lib/khodroyar/format";
+import { formatJalaliDate, formatKilometers, jalaliInputForDate, normalizeDigits, parseIntegerInput, parseJalaliDate } from "@/lib/khodroyar/format";
 import { cancelLocalReminder, scheduleDateReminder } from "@/lib/khodroyar/notifications";
 import { getReminderState, getReminderStateLabel, getServiceProgress, getSortedReminders, isPmReminder } from "@/lib/khodroyar/logic";
 import { MaintenancePlan } from "@/components/khodroyar/MaintenancePlan";
@@ -51,13 +51,23 @@ export default function RemindersScreen() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [deleting, setDeleting] = useState<VehicleReminder | null>(null);
+  const [editing, setEditing] = useState<VehicleReminder | null>(null);
   const [segment, setSegment] = useState<"pm" | "other">("pm");
 
   const sorted = useMemo(() => getSortedReminders(data.reminders.filter((reminder) => !isPmReminder(reminder)), data.vehicles), [data.reminders, data.vehicles]);
   const visible = sorted.filter((reminder) => filter === "done" ? reminder.done : !reminder.done);
 
   const openNew = () => {
+    setEditing(null);
     setForm(newReminderForm(data.vehicles[0]?.id));
+    setError("");
+    setNotice("");
+    setSheetVisible(true);
+  };
+
+  const openEdit = (reminder: VehicleReminder) => {
+    setEditing(reminder);
+    setForm({ vehicleId: reminder.vehicleId, kind: reminder.kind, title: reminder.title, date: reminder.dueDate ? jalaliInputForDate(reminder.dueDate) : "", km: reminder.dueKm !== undefined ? String(reminder.dueKm) : "" });
     setError("");
     setNotice("");
     setSheetVisible(true);
@@ -81,6 +91,21 @@ export default function RemindersScreen() {
     const dueDate = parsedDate ?? undefined;
     const dueKm = parsedKm ?? undefined;
     if (!dueDate && dueKm === undefined) return setError("دست‌کم تاریخ یا کیلومتر سررسید را وارد کنید.");
+
+    if (editing) {
+      const vehicle = data.vehicles.find((item) => item.id === form.vehicleId);
+      await cancelLocalReminder(editing.notificationId);
+      const patch: Partial<VehicleReminder> = { vehicleId: form.vehicleId, kind: form.kind, title: form.title.trim(), dueDate, dueKm, baseKm: dueKm !== undefined ? (editing.dueKm === dueKm ? editing.baseKm ?? vehicle?.currentKm : vehicle?.currentKm) : undefined, notificationId: undefined };
+      if (dueDate && vehicle) {
+        const scheduled = await scheduleDateReminder({ ...editing, ...patch } as VehicleReminder, vehicle.name, preferences.notificationsEnabled);
+        patch.notificationId = scheduled.notificationId;
+      }
+      updateReminder(editing.id, patch);
+      setSheetVisible(false);
+      setEditing(null);
+      setNotice("تغییرات ذخیره شد.");
+      return;
+    }
 
     const id = createId();
     const selectedVehicle = data.vehicles.find((item) => item.id === form.vehicleId);
@@ -178,6 +203,7 @@ export default function RemindersScreen() {
                       </View>
                       <Text style={styles.reminderVehicle}>{vehicle?.name ?? "خودروی حذف‌شده"} · {type?.label}</Text>
                     </View>
+                    <IconButton icon="pencil-outline" label="ویرایش یادآوری" onPress={() => openEdit(reminder)} />
                     <IconButton icon="delete-outline" label="حذف یادآوری" tone="danger" onPress={() => setDeleting(reminder)} />
                   </View>
                   <StatusBadge label={getReminderStateLabel(state)} tone={statusTone} />
@@ -218,7 +244,7 @@ export default function RemindersScreen() {
         </>
       ) : null}
 
-      <Sheet visible={sheetVisible} title="یادآور تازه" subtitle="تاریخ یا کیلومتر کافی است؛ می‌توانید هر دو را ثبت کنید." onClose={() => setSheetVisible(false)}>
+      <Sheet visible={sheetVisible} title={editing ? "ویرایش یادآور" : "یادآور تازه"} subtitle="تاریخ یا کیلومتر کافی است؛ می‌توانید هر دو را ثبت کنید." onClose={() => { setSheetVisible(false); setEditing(null); }}>
         <Text style={styles.formLabel}>نوع یادآوری</Text>
         <ChipRow>
           {reminderTypes.map((type) => (
@@ -235,7 +261,7 @@ export default function RemindersScreen() {
         <TextField label="تاریخ شمسی (اختیاری)" value={form.date} onChangeText={(date) => setForm((current) => ({ ...current, date }))} placeholder="۱۴۰۵/۰۹/۲۸" helperText="در صورت مجوز، اعلان Android ساعت ۹ صبح روز سررسید می‌آید." />
         <TextField label="کیلومتر سررسید (اختیاری)" value={form.km} onChangeText={(km) => setForm((current) => ({ ...current, km: normalizeDigits(km) }))} placeholder="۵۰۰۰۰" keyboardType="number-pad" helperText="موعد کیلومتری با آخرین کیلومتر ثبت‌شده مقایسه می‌شود." />
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        <AppButton label="ذخیرهٔ یادآور" icon="check" onPress={saveReminder} />
+        <AppButton label={editing ? "ذخیرهٔ تغییرات" : "ذخیرهٔ یادآور"} icon="check" onPress={saveReminder} />
       </Sheet>
 
       <ConfirmSheet

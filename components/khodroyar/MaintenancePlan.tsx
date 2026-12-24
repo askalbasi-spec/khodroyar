@@ -22,6 +22,9 @@ interface ItemForm {
   months: string;
   lastKm: string;
   lastDate: string;
+  editId?: string;
+  dueKm?: string;
+  dueDate?: string;
 }
 
 function intervalText(item: { intervalKm?: number; intervalMonths?: number }): string {
@@ -69,6 +72,10 @@ export function MaintenancePlan() {
     setFormError("");
     setItemForm({ templateId: template.id, title: template.title, km: template.intervalKm ? String(template.intervalKm) : "", months: template.intervalMonths ? String(template.intervalMonths) : "", lastKm: String(vehicle.currentKm), lastDate: jalaliInputForDate(localDateToIso()) });
   };
+  const openEdit = (item: VehicleReminder) => {
+    setFormError("");
+    setItemForm({ editId: item.id, templateId: item.templateId, title: item.title, km: item.intervalKm ? String(item.intervalKm) : "", months: item.intervalMonths ? String(item.intervalMonths) : "", lastKm: "", lastDate: "", dueKm: item.dueKm !== undefined ? String(item.dueKm) : "", dueDate: item.dueDate ? jalaliInputForDate(item.dueDate) : "" });
+  };
   const openCustom = () => {
     setAddOpen(false);
     setFormError("");
@@ -86,6 +93,31 @@ export function MaintenancePlan() {
     if (!itemForm) return;
     const km = itemForm.km.trim() ? parseIntegerInput(itemForm.km) : 0;
     const months = itemForm.months.trim() ? parseIntegerInput(itemForm.months) : 0;
+    if (itemForm.editId) {
+      const target = data.reminders.find((r) => r.id === itemForm.editId);
+      if (!target) return setItemForm(null);
+      const dueKm = itemForm.dueKm?.trim() ? parseIntegerInput(itemForm.dueKm) : undefined;
+      const dueDate = itemForm.dueDate?.trim() ? parseJalaliDate(itemForm.dueDate) : undefined;
+      if (!itemForm.title.trim()) return setFormError("عنوان کار را بنویسید.");
+      if (km === null || months === null || km < 0 || months < 0) return setFormError("بازه‌ها را با عدد معتبر وارد کنید.");
+      if (!km && !months) return setFormError("دست‌کم یکی از «هر چند کیلومتر» یا «هر چند ماه» را پر کنید.");
+      if (dueKm === null || (dueKm !== undefined && dueKm < 0)) return setFormError("کیلومتر سررسید را بررسی کنید.");
+      if (dueDate === null) return setFormError("تاریخ سررسید را به شکل ۱۴۰۵/۰۹/۲۸ وارد کنید.");
+      if (dueKm === undefined && dueDate === undefined) return setFormError("دست‌کم یکی از کیلومتر یا تاریخ سررسید لازم است.");
+      await cancelLocalReminder(target.notificationId);
+      const patch: Partial<VehicleReminder> = {
+        title: itemForm.title.trim(), intervalKm: km || undefined, intervalMonths: months || undefined,
+        dueKm, dueDate, baseKm: dueKm !== undefined ? (km ? Math.max(0, dueKm - km) : target.baseKm ?? vehicle.currentKm) : undefined, notificationId: undefined,
+      };
+      if (dueDate) {
+        const scheduled = await scheduleDateReminder({ ...target, ...patch } as VehicleReminder, vehicle.name, preferences.notificationsEnabled);
+        patch.notificationId = scheduled.notificationId;
+      }
+      updateReminder(target.id, patch);
+      setItemForm(null);
+      setNotice("تغییرات ذخیره شد.");
+      return;
+    }
     const lastKm = parseIntegerInput(itemForm.lastKm);
     const lastDate = parseJalaliDate(itemForm.lastDate);
     if (!itemForm.title.trim()) return setFormError("عنوان کار را بنویسید.");
@@ -202,6 +234,7 @@ export function MaintenancePlan() {
                     <Text style={styles.itemTitle} numberOfLines={2}>{item.title}</Text>
                     <Text style={styles.itemSub}>{intervalText(item)}</Text>
                   </View>
+                  <IconButton icon="pencil-outline" label="ویرایش" onPress={() => openEdit(item)} />
                   <IconButton icon="delete-outline" label="حذف از برنامه" tone="danger" onPress={() => setDeleting(item)} />
                 </View>
                 <StatusBadge label={getReminderStateLabel(state)} tone={tone} />
@@ -244,7 +277,7 @@ export function MaintenancePlan() {
         <AppButton label="کار دلخواه" icon="pencil-outline" tone="outline" onPress={openCustom} />
       </Sheet>
 
-      <Sheet visible={itemForm !== null} title="تنظیم کار نگهداری" subtitle="بازه را با دفترچهٔ خودروی خود تطبیق دهید." onClose={() => setItemForm(null)}>
+      <Sheet visible={itemForm !== null} title={itemForm?.editId ? "ویرایش کار نگهداری" : "تنظیم کار نگهداری"} subtitle="بازه را با دفترچهٔ خودروی خود تطبیق دهید." onClose={() => setItemForm(null)}>
         {itemForm ? (
           <>
             <TextField label="عنوان" value={itemForm.title} onChangeText={(title) => setItemForm({ ...itemForm, title })} placeholder="مثلاً تعویض روغن موتور" />
@@ -252,10 +285,16 @@ export function MaintenancePlan() {
               <View style={{ flex: 1 }}><TextField label="هر چند کیلومتر" value={itemForm.km} onChangeText={(km) => setItemForm({ ...itemForm, km: normalizeDigits(km) })} keyboardType="number-pad" placeholder="۵۰۰۰" /></View>
               <View style={{ flex: 1 }}><TextField label="یا هر چند ماه" value={itemForm.months} onChangeText={(months) => setItemForm({ ...itemForm, months: normalizeDigits(months) })} keyboardType="number-pad" placeholder="۶" /></View>
             </View>
-            <TextField label="آخرین بار در چه کیلومتری انجام شد؟" value={itemForm.lastKm} onChangeText={(lastKm) => setItemForm({ ...itemForm, lastKm: normalizeDigits(lastKm) })} keyboardType="number-pad" helperText="اگر نمی‌دانید، کیلومتر فعلی بماند تا از همین حالا شمرده شود." />
-            <TextField label="تاریخ آخرین انجام (شمسی)" value={itemForm.lastDate} onChangeText={(lastDate) => setItemForm({ ...itemForm, lastDate })} placeholder="۱۴۰۵/۰۹/۲۸" />
+            {itemForm.editId ? (
+              <>
+                <TextField label="سررسید بعدی (کیلومتر)" value={itemForm.dueKm ?? ""} onChangeText={(dueKm) => setItemForm({ ...itemForm, dueKm: normalizeDigits(dueKm) })} keyboardType="number-pad" />
+                <TextField label="سررسید بعدی (تاریخ شمسی)" value={itemForm.dueDate ?? ""} onChangeText={(dueDate) => setItemForm({ ...itemForm, dueDate })} placeholder="۱۴۰۵/۰۹/۲۸" />
+              </>
+            ) : null}
+            {!itemForm.editId ? <TextField label="آخرین بار در چه کیلومتری انجام شد؟" value={itemForm.lastKm} onChangeText={(lastKm) => setItemForm({ ...itemForm, lastKm: normalizeDigits(lastKm) })} keyboardType="number-pad" helperText="اگر نمی‌دانید، کیلومتر فعلی بماند تا از همین حالا شمرده شود." /> : null}
+            {!itemForm.editId ? <TextField label="تاریخ آخرین انجام (شمسی)" value={itemForm.lastDate} onChangeText={(lastDate) => setItemForm({ ...itemForm, lastDate })} placeholder="۱۴۰۵/۰۹/۲۸" /> : null}
             {formError ? <Text style={styles.error}>{formError}</Text> : null}
-            <AppButton label="افزودن به برنامه" icon="check" onPress={() => void saveItem()} />
+            <AppButton label={itemForm.editId ? "ذخیرهٔ تغییرات" : "افزودن به برنامه"} icon="check" onPress={() => void saveItem()} />
           </>
         ) : null}
       </Sheet>

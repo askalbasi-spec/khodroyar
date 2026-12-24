@@ -1,9 +1,9 @@
 import { Image } from "expo-image";
 import { useMemo, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppButton, AppIcon, ChipRow, ConfirmSheet, Notice, TextField, type KhodroyarIconName } from "./ui";
+import { AppButton, AppIcon, ChipRow, ConfirmSheet, KeyboardAwareScroll, Notice, TextField, type KhodroyarIconName } from "./ui";
 import { Text } from "./text";
 import { usePalette } from "@/lib/khodroyar/appearance";
 import { pickAvatarPhoto } from "@/lib/khodroyar/files";
@@ -64,12 +64,10 @@ function Frame({ children }: { children: React.ReactNode }) {
   const styles = useMemo(() => createStyles(palette), [palette]);
   return (
     <SafeAreaView style={styles.frame}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <View style={styles.logo}><AppIcon name="car-sports" size={44} color={palette.onPetrol} /></View>
-          {children}
-        </ScrollView>
-      </KeyboardAvoidingView>
+      <KeyboardAwareScroll contentContainerStyle={styles.content}>
+        <View style={styles.logo}><AppIcon name="car-sports" size={44} color={palette.onPetrol} /></View>
+        {children}
+      </KeyboardAwareScroll>
     </SafeAreaView>
   );
 }

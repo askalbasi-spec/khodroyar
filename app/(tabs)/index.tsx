@@ -22,27 +22,32 @@ export default function HomeScreen() {
   const router = useRouter();
   const { data, hasSampleData, clearSampleData, updateVehicle } = useGarageStore();
   const { profile } = useProfile();
+  const [selectedId, setSelectedId] = useState<string>("all");
   const [confirmSamples, setConfirmSamples] = useState(false);
   const [mileageSheetVisible, setMileageSheetVisible] = useState(false);
   const [mileageVehicleId, setMileageVehicleId] = useState(data.vehicles[0]?.id ?? "");
   const [mileageValue, setMileageValue] = useState("");
   const [mileageError, setMileageError] = useState("");
   const today = localDateToIso();
-  const nearestReminder = getNearestActiveReminder(data.reminders, data.vehicles, today);
+  const selected = data.vehicles.find((item) => item.id === selectedId);
+  const scopedVehicles = selected ? [selected] : data.vehicles;
+  const scopedEntries = selected ? data.entries.filter((entry) => entry.vehicleId === selected.id) : data.entries;
+  const scopedReminders = selected ? data.reminders.filter((reminder) => reminder.vehicleId === selected.id) : data.reminders;
+  const nearestReminder = getNearestActiveReminder(scopedReminders, scopedVehicles, today);
   const reminderVehicle = nearestReminder ? getVehicleById(data, nearestReminder.vehicleId) : undefined;
   const reminderState: ReminderState | undefined = nearestReminder
     ? getReminderState(nearestReminder, reminderVehicle, today)
     : undefined;
-  const pm = data.vehicles.reduce((acc, vehicle) => {
+  const pm = scopedVehicles.reduce((acc, vehicle) => {
     const item = summarizePm(data.reminders.filter((r) => r.vehicleId === vehicle.id), vehicle, today);
     return { overdue: acc.overdue + item.overdue, soon: acc.soon + item.soon, upcoming: acc.upcoming + item.upcoming };
   }, { overdue: 0, soon: 0, upcoming: 0 });
-  const monthlySpend = sumPersianMonthEntries(data.entries, today);
-  const recentEntries = [...data.entries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+  const monthlySpend = sumPersianMonthEntries(scopedEntries, today);
+  const recentEntries = [...scopedEntries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
 
   const open = (path: "/cars" | "/records" | "/reminders") => router.push(path);
   const openMileage = () => {
-    const firstVehicle = data.vehicles[0];
+    const firstVehicle = selected ?? data.vehicles[0];
     if (!firstVehicle) return open("/cars");
     setMileageVehicleId(firstVehicle.id);
     setMileageValue(String(firstVehicle.currentKm));
@@ -57,7 +62,8 @@ export default function HomeScreen() {
     updateVehicle(vehicle.id, { name: vehicle.name, year: vehicle.year, plate: vehicle.plate, currentKm });
     setMileageSheetVisible(false);
   };
-  const openQuickService = () => router.push({ pathname: "/records", params: { quick: "service" } });
+  const openQuickService = () => router.push({ pathname: "/records", params: { quick: "service", vehicle: selected?.id } });
+  const openQuickExpense = () => router.push({ pathname: "/records", params: { quick: "expense", vehicle: selected?.id } });
 
   return (
     <ScreenShell>
@@ -88,11 +94,29 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
+      {data.vehicles.length > 1 ? (
+        <ChipRow>
+          <ChoiceChip label="همهٔ خودروها" icon="car-multiple" selected={!selected} onPress={() => setSelectedId("all")} />
+          {data.vehicles.map((vehicle) => (
+            <ChoiceChip key={vehicle.id} label={vehicle.name} icon="car-outline" selected={selected?.id === vehicle.id} onPress={() => setSelectedId(vehicle.id)} />
+          ))}
+        </ChipRow>
+      ) : null}
+
       <View style={styles.hero}>
         <View style={styles.heroContent}>
-          <Text style={styles.heroEyebrow}>پارکینگ خانواده</Text>
-          <Text style={styles.heroNumber}>{formatNumber(data.vehicles.length)}</Text>
-          <Text style={styles.heroCaption}>خودرو ثبت‌شده</Text>
+          <Text style={styles.heroEyebrow}>{selected ? "خودروی انتخاب‌شده" : "پارکینگ خانواده"}</Text>
+          {selected ? (
+            <>
+              <Text style={styles.heroName} numberOfLines={1}>{selected.name}</Text>
+              <Text style={styles.heroCaption}>{formatKilometers(selected.currentKm)}{selected.plate ? ` · پلاک ${selected.plate}` : ""}</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.heroNumber}>{formatNumber(data.vehicles.length)}</Text>
+              <Text style={styles.heroCaption}>خودرو ثبت‌شده</Text>
+            </>
+          )}
           <AppButton
             label="مدیریت خودروها"
             icon="arrow-left"
@@ -118,7 +142,7 @@ export default function HomeScreen() {
         <Card style={styles.statCard}>
           <View style={[styles.statIcon, styles.statIconAmber]}><AppIcon name="calendar-clock" size={19} color={palette.amber} /></View>
           <Text style={styles.statLabel}>موعدهای فعال</Text>
-          <Text style={styles.statValue}>{formatNumber(data.reminders.filter((reminder) => !reminder.done).length)}</Text>
+          <Text style={styles.statValue}>{formatNumber(scopedReminders.filter((reminder) => !reminder.done).length)}</Text>
         </Card>
       </View>
 
@@ -127,7 +151,7 @@ export default function HomeScreen() {
         <AppButton label="ثبت سرویس" icon="wrench-outline" compact onPress={openQuickService} style={styles.quickButton} />
       </View>
       <View style={styles.quickActions}>
-        <AppButton label="ثبت هزینه" icon="plus" compact onPress={() => open("/records")} style={styles.quickButton} />
+        <AppButton label="ثبت هزینه" icon="plus" compact onPress={openQuickExpense} style={styles.quickButton} />
         <AppButton label="یادآور تازه" icon="bell-plus-outline" tone="outline" compact onPress={() => open("/reminders")} style={styles.quickButton} />
       </View>
 
@@ -148,9 +172,9 @@ export default function HomeScreen() {
         </Card>
       </Pressable>
 
-      <VehicleCostReport />
+      <VehicleCostReport vehicleId={selected?.id} />
 
-      <ExpenseAnalytics entries={data.entries} vehicles={data.vehicles} referenceDate={today} />
+      <ExpenseAnalytics entries={scopedEntries} vehicles={scopedVehicles} referenceDate={today} />
 
       <View style={styles.sectionBlock}>
         <SectionHeading title="نزدیک‌ترین موعد" actionLabel="همهٔ یادآورها" onAction={() => open("/reminders")} />
@@ -270,6 +294,7 @@ const createStyles = (palette: Palette) => StyleSheet.create({
   heroContent: { alignItems: "flex-start", flex: 1, gap: 2 },
   heroEyebrow: { color: palette.mint, opacity: 0.86, fontSize: 12, fontWeight: "600", textAlign: "right", writingDirection: "rtl" },
   heroNumber: { color: palette.onPetrol, fontSize: 37, lineHeight: 45, fontWeight: "800", textAlign: "right", writingDirection: "rtl", fontVariant: ["tabular-nums"] },
+  heroName: { color: palette.onPetrol, fontSize: 24, fontWeight: "800", textAlign: "right", writingDirection: "rtl", marginTop: 2 },
   heroCaption: { color: palette.mint, fontSize: 12, textAlign: "right", writingDirection: "rtl" },
   heroButton: { marginTop: 12, minHeight: 38, borderRadius: 13 },
   heroMark: { width: 96, height: 116, borderRadius: 30, backgroundColor: palette.petrolSoft, alignItems: "center", justifyContent: "center", gap: 8, transform: [{ rotate: "-5deg" }] },

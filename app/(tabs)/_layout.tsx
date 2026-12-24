@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { PixelRatio, Platform } from "react-native";
+import { PixelRatio, Platform, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HapticTab } from "@/components/haptic-tab";
@@ -14,7 +14,7 @@ const TABS: { name: string; title: string; icon: TabIcon }[] = [
   { name: "index", title: "خانه", icon: "home-variant-outline" },
   { name: "cars", title: "خودروها", icon: "car-multiple" },
   { name: "records", title: "سوابق", icon: "notebook-outline" },
-  { name: "reminders", title: "موعدها", icon: "calendar-clock" },
+  { name: "reminders", title: "نگهداری", icon: "calendar-clock" },
   { name: "settings", title: "بیشتر", icon: "dots-horizontal-circle-outline" },
 ];
 
@@ -34,14 +34,20 @@ export default function TabLayout() {
         tabBarButton: HapticTab,
         tabBarActiveTintColor: palette.accent,
         tabBarInactiveTintColor: palette.faint,
-        tabBarLabelStyle: { fontSize: 11, fontFamily: "Vazirmatn_600SemiBold", textAlign: "center", writingDirection: "rtl", marginTop: 1 },
         tabBarStyle: {
           paddingTop: 6,
           paddingBottom: bottomPadding,
           height: tabHeight,
           backgroundColor: palette.surface,
           borderTopColor: palette.line,
-          borderTopWidth: 1,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopLeftRadius: 26,
+          borderTopRightRadius: 26,
+          elevation: 14,
+          shadowColor: "#0B2220",
+          shadowOpacity: 0.1,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: -4 },
           flexDirection: "row-reverse",
         },
       }}
@@ -53,6 +59,11 @@ export default function TabLayout() {
           options={{
             title: tab.title,
             tabBarAccessibilityLabel: tab.title,
+            tabBarLabel: ({ color }) => (
+              <Text numberOfLines={1} allowFontScaling={false} style={{ color, fontSize: 10.5, fontFamily: "Plex_600SemiBold", textAlign: "center", writingDirection: "rtl", marginTop: 1 }}>
+                {tab.title}
+              </Text>
+            ),
             tabBarIcon: ({ color }) => <MaterialCommunityIcons name={tab.icon} size={22} color={typeof color === "string" ? color : palette.accent} />,
           }}
         />

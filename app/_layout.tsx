@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 import { I18nManager, Platform, View } from "react-native";
-import { useFonts, Vazirmatn_400Regular, Vazirmatn_500Medium, Vazirmatn_600SemiBold, Vazirmatn_700Bold, Vazirmatn_800ExtraBold } from "@expo-google-fonts/vazirmatn";
+import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
 import "@/lib/_core/nativewind-pressable";
@@ -54,6 +54,7 @@ function AppChrome() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="documents" />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="report" />
         <Stack.Screen name="oauth/callback" />
       </Stack>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
@@ -80,7 +81,12 @@ export const unstable_settings = {
 };
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({ Vazirmatn_400Regular, Vazirmatn_500Medium, Vazirmatn_600SemiBold, Vazirmatn_700Bold, Vazirmatn_800ExtraBold });
+  const [fontsLoaded, fontError] = useFonts({
+    Plex_400Regular: require("../assets/fonts/IBMPlexSansArabic-Regular.ttf"),
+    Plex_500Medium: require("../assets/fonts/IBMPlexSansArabic-Medium.ttf"),
+    Plex_600SemiBold: require("../assets/fonts/IBMPlexSansArabic-SemiBold.ttf"),
+    Plex_700Bold: require("../assets/fonts/IBMPlexSansArabic-Bold.ttf"),
+  });
   useEffect(() => {
     if (fontsLoaded || fontError) SplashScreen.hideAsync().catch(() => undefined);
   }, [fontsLoaded, fontError]);

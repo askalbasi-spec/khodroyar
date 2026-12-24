@@ -5,6 +5,7 @@ import * as Sharing from "expo-sharing";
 
 import { createBackup, restoreBackup } from "./backup";
 import { buildEntriesCsv, buildReportHtml } from "./export";
+import { buildDocx, buildFilteredReportHtml, buildXlsx, type Cell, type ReportMeta } from "./report";
 import type { LocalGarageData, VehicleDocumentInput } from "./types";
 
 function stamp(): string {
@@ -27,6 +28,22 @@ export async function shareCsv(data: LocalGarageData): Promise<void> {
 export async function sharePdf(data: LocalGarageData): Promise<void> {
   const { uri } = await Print.printToFileAsync({ html: buildReportHtml(data) });
   await shareFile(uri, "application/pdf", "گزارش PDF خودرویار");
+}
+
+export type ReportFormat = "pdf" | "xlsx" | "docx";
+
+/** گزارش فیلترشده را به PDF، Excel یا Word تبدیل و به اشتراک می‌گذارد. */
+export async function shareReport(format: ReportFormat, meta: ReportMeta, rows: Cell[][], total: number): Promise<void> {
+  if (format === "pdf") {
+    const { uri } = await Print.printToFileAsync({ html: buildFilteredReportHtml(meta, rows, total) });
+    return shareFile(uri, "application/pdf", "گزارش PDF خودرویار");
+  }
+  const xlsx = format === "xlsx";
+  const file = new File(Paths.cache, `khodroyar-report-${stamp()}.${format}`);
+  if (file.exists) file.delete();
+  file.create();
+  file.write(xlsx ? buildXlsx(meta, rows, total) : buildDocx(meta, rows, total));
+  await shareFile(file.uri, xlsx ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx ? "گزارش Excel خودرویار" : "گزارش Word خودرویار");
 }
 
 export async function shareBackup(data: LocalGarageData, passphrase: string): Promise<void> {

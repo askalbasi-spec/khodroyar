@@ -10,15 +10,15 @@ import type { Palette } from "@/lib/khodroyar/palette";
 import { useGarageStore } from "@/lib/khodroyar/store";
 
 /** گزارش هزینهٔ هر کیلومتر و مصرف سوخت برای هر خودرو. */
-export function VehicleCostReport() {
+export function VehicleCostReport({ vehicleId }: { vehicleId?: string }) {
   const palette = usePalette();
   const styles = useMemo(() => createStyles(palette), [palette]);
   const { data } = useGarageStore();
-  const reports = useMemo(() => data.vehicles.map((vehicle) => ({ vehicle, report: getVehicleCostReport(data.entries, vehicle.id) })).filter((item) => item.report.count > 0), [data]);
+  const reports = useMemo(() => data.vehicles.filter((vehicle) => !vehicleId || vehicle.id === vehicleId).map((vehicle) => ({ vehicle, report: getVehicleCostReport(data.entries, vehicle.id) })).filter((item) => item.report.count > 0), [data]);
   if (reports.length === 0) return null;
   return (
     <View style={{ gap: 10 }}>
-      <SectionHeading title="گزارش هزینهٔ هر خودرو" />
+      <SectionHeading title={vehicleId ? "هزینه و مصرف" : "گزارش هزینهٔ هر خودرو"} />
       {reports.map(({ vehicle, report }) => (
         <Card key={vehicle.id} style={styles.card}>
           <View style={styles.head}>

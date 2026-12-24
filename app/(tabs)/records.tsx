@@ -11,12 +11,12 @@ import { formatDecimal, formatJalaliDate, formatKilometers, formatMoney, jalaliI
 import { sumEntries, sumPersianMonthEntries } from "@/lib/khodroyar/logic";
 import { useGarageStore } from "@/lib/khodroyar/store";
 import { usePro } from "@/lib/khodroyar/pro";
+import { expenseCategories, serviceCategories } from "@/lib/khodroyar/categories";
+import { filterEntries } from "@/lib/khodroyar/report";
 import { pickReceiptPhoto, removeDocumentFile } from "@/lib/khodroyar/files";
 import { noteUserActionForAds } from "@/lib/khodroyar/ads";
 import type { EntryKind, VehicleEntry } from "@/lib/khodroyar/types";
 
-const expenseCategories = ["سوخت", "تعمیر", "قطعه و لوازم", "بیمه", "پارکینگ", "متفرقه"];
-const serviceCategories = ["روغن و فیلتر", "ترمز", "لاستیک", "باتری", "سرویس دوره‌ای", "سایر سرویس"];
 
 type Filter = "all" | EntryKind;
 interface RecordForm {
@@ -53,13 +53,17 @@ export default function RecordsScreen() {
   const palette = usePalette();
   const styles = useStyles();
   const router = useRouter();
-  const { quick } = useLocalSearchParams<{ quick?: string }>();
+  const { quick, vehicle: quickVehicle } = useLocalSearchParams<{ quick?: string; vehicle?: string }>();
   const { data, addEntry, deleteEntry } = useGarageStore();
   const { isPro } = usePro();
   const [filter, setFilter] = useState<Filter>("all");
   const [vehicleFilter, setVehicleFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [searchText, setSearchText] = useState("");
+  const [compact, setCompact] = useState(false);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [form, setForm] = useState<RecordForm>(() => blankForm(data.vehicles[0]?.id, String(data.vehicles[0]?.currentKm ?? "")));
   const [error, setError] = useState("");
@@ -72,28 +76,27 @@ export default function RecordsScreen() {
     const extra = data.entries.map((entry) => entry.category).filter((category) => !base.includes(category) && (filter === "all" || data.entries.some((e) => e.category === category && e.kind === filter)));
     return [...new Set([...base, ...extra])];
   }, [filter, data.entries]);
-  const visibleEntries = useMemo(() => [...data.entries]
-    .filter((entry) => filter === "all" || entry.kind === filter)
-    .filter((entry) => vehicleFilter === "all" || entry.vehicleId === vehicleFilter)
-    .filter((entry) => categoryFilter === "all" || entry.category === categoryFilter)
-    .sort((a, b) => b.date.localeCompare(a.date)), [data.entries, filter, vehicleFilter, categoryFilter]);
-  const activeFilters = (filter !== "all" ? 1 : 0) + (vehicleFilter !== "all" ? 1 : 0) + (categoryFilter !== "all" ? 1 : 0);
+  const fromIso = fromDate.trim() ? parseJalaliDate(fromDate) : null;
+  const toIso = toDate.trim() ? parseJalaliDate(toDate) : null;
+  const visibleEntries = useMemo(() => filterEntries(data.entries, { vehicleId: vehicleFilter, kind: filter, category: categoryFilter, from: fromIso ?? undefined, to: toIso ?? undefined, query: searchText }), [data.entries, filter, vehicleFilter, categoryFilter, fromIso, toIso, searchText]);
+  const activeFilters = (filter !== "all" ? 1 : 0) + (vehicleFilter !== "all" ? 1 : 0) + (categoryFilter !== "all" ? 1 : 0) + (fromIso ? 1 : 0) + (toIso ? 1 : 0) + (searchText.trim() ? 1 : 0);
   const filteredTotal = sumEntries(visibleEntries);
-  const clearFilters = () => { setFilter("all"); setVehicleFilter("all"); setCategoryFilter("all"); };
+  const clearFilters = () => { setFilter("all"); setVehicleFilter("all"); setCategoryFilter("all"); setFromDate(""); setToDate(""); setSearchText(""); };
+  const openReport = () => router.push({ pathname: "/report", params: { vehicle: vehicleFilter, kind: filter, category: categoryFilter, from: fromDate, to: toDate } } as never);
   const thisMonth = sumPersianMonthEntries(data.entries);
   const totalSpend = sumEntries(data.entries);
 
   useEffect(() => {
-    if (quick !== "service" || data.vehicles.length === 0) return;
+    if ((quick !== "service" && quick !== "expense") || data.vehicles.length === 0) return;
     const timeout = setTimeout(() => {
-      const vehicle = data.vehicles[0];
-      setForm({ ...blankForm(vehicle.id, String(vehicle.currentKm)), kind: "service", category: serviceCategories[0] });
+      const vehicle = data.vehicles.find((item) => item.id === quickVehicle) ?? data.vehicles[0];
+      setForm(quick === "service" ? { ...blankForm(vehicle.id, String(vehicle.currentKm)), kind: "service", category: serviceCategories[0] } : blankForm(vehicle.id, String(vehicle.currentKm)));
       setError("");
       setSheetVisible(true);
-      router.setParams({ quick: undefined });
+      router.setParams({ quick: undefined, vehicle: undefined });
     }, 0);
     return () => clearTimeout(timeout);
-  }, [data.vehicles, quick, router]);
+  }, [data.vehicles, quick, quickVehicle, router]);
 
   const [viewReceipt, setViewReceipt] = useState<string | null>(null);
   const attachReceipt = async () => {
@@ -212,6 +215,17 @@ export default function RecordsScreen() {
                 <ChoiceChip key={category} label={category} selected={categoryFilter === category} onPress={() => setCategoryFilter(category)} />
               ))}
             </ChipRow>
+            <View style={{ flexDirection: "row-reverse", gap: 10 }}>
+              <View style={{ flex: 1 }}><TextField label="از تاریخ (شمسی)" value={fromDate} onChangeText={setFromDate} placeholder="۱۴۰۵/۰۱/۰۱" /></View>
+              <View style={{ flex: 1 }}><TextField label="تا تاریخ (شمسی)" value={toDate} onChangeText={setToDate} placeholder="۱۴۰۵/۱۲/۲۹" /></View>
+            </View>
+            <TextField label="جست‌وجو در عنوان و یادداشت" value={searchText} onChangeText={setSearchText} placeholder="مثلاً لنت" />
+            <Text style={styles.formLabel}>نحوهٔ نمایش</Text>
+            <ChipRow>
+              <ChoiceChip label="کارت‌ها" icon="view-agenda-outline" selected={!compact} onPress={() => setCompact(false)} />
+              <ChoiceChip label="جدول فشرده" icon="table" selected={compact} onPress={() => setCompact(true)} />
+            </ChipRow>
+            <AppButton label="گزارش‌گیری از همین فهرست (PDF، Excel، Word)" icon="file-export-outline" tone="soft" compact onPress={openReport} />
           </View>
         ) : null}
         {activeFilters ? (
@@ -233,7 +247,25 @@ export default function RecordsScreen() {
           />
         ) : visibleEntries.length ? (
           <View style={styles.entryList}>
-            {visibleEntries.map((entry) => {
+            {compact ? (
+              <Card style={{ padding: 10, gap: 0 }}>
+                <View style={styles.tRow}>
+                  <Text style={[styles.tCell, styles.tHead, { flex: 1.1 }]}>تاریخ</Text>
+                  <Text style={[styles.tCell, styles.tHead, { flex: 1.6 }]}>عنوان</Text>
+                  <Text style={[styles.tCell, styles.tHead, { flex: 1.2 }]}>خودرو</Text>
+                  <Text style={[styles.tCell, styles.tHead, { flex: 1.2, textAlign: "left" }]}>مبلغ</Text>
+                </View>
+                {visibleEntries.map((entry) => (
+                  <Pressable key={entry.id} accessibilityRole="button" onLongPress={() => setDeleting(entry)} style={styles.tRow}>
+                    <Text style={[styles.tCell, { flex: 1.1 }]}>{formatJalaliDate(entry.date)}</Text>
+                    <Text style={[styles.tCell, { flex: 1.6 }]} numberOfLines={1}>{entry.title}</Text>
+                    <Text style={[styles.tCell, { flex: 1.2 }]} numberOfLines={1}>{data.vehicles.find((v) => v.id === entry.vehicleId)?.name ?? "—"}</Text>
+                    <Text style={[styles.tCell, { flex: 1.2, textAlign: "left" }]}>{formatMoney(entry.amount)}</Text>
+                  </Pressable>
+                ))}
+                <Text style={styles.note}>برای حذف، روی سطر نگه دارید.</Text>
+              </Card>
+            ) : visibleEntries.map((entry) => {
               const vehicle = data.vehicles.find((item) => item.id === entry.vehicleId);
               return (
                 <Card key={entry.id} style={styles.entryCard}>
@@ -356,6 +388,9 @@ const createStyles = (palette: Palette) => StyleSheet.create({
   summaryCardMuted: { backgroundColor: palette.track },
   summaryLabel: { color: palette.muted, fontSize: 11, fontWeight: "600", textAlign: "right", writingDirection: "rtl" },
   summaryValue: { color: palette.ink, fontSize: 15, fontWeight: "800", textAlign: "right", writingDirection: "rtl" },
+  tRow: { flexDirection: "row-reverse", alignItems: "center", gap: 6, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.line },
+  tCell: { color: palette.ink, fontSize: 11, textAlign: "right", writingDirection: "rtl" },
+  tHead: { color: palette.muted, fontWeight: "700" },
   filterCard: { padding: 12, gap: 10 },
   filterHead: { flexDirection: "row-reverse", alignItems: "center", gap: 9, minHeight: 34 },
   filterTitle: { flex: 1, color: palette.ink, fontSize: 14, fontWeight: "800", textAlign: "right", writingDirection: "rtl" },

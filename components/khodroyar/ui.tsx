@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useState, type PropsWithChildren, type ReactNode, useMemo } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
-import { Text } from "./text";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren, type ReactNode, useMemo } from "react";
+import { Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewProps, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
+import { FONT_REGULAR, Text, scaledSize } from "./text";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { usePalette } from "@/lib/khodroyar/appearance";
@@ -24,11 +24,59 @@ export function AppIcon({
   return <MaterialCommunityIcons name={name} size={size} color={color ?? palette.accent} />;
 }
 
+/** ارتفاع کیبورد؛ در اندروید لبه‌به‌لبه (edge-to-edge) سیستم خودش پنجره را کوچک نمی‌کند، پس دستی جبران می‌کنیم. */
+export function useKeyboardHeight(): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (event) => setHeight(event.endCoordinates.height));
+    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setHeight(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  return height;
+}
+
+type ScrollInstance = React.ElementRef<typeof ScrollView>;
+type ViewInstance = React.ElementRef<typeof View>;
+const FieldScrollContext = createContext<((field: ViewInstance | null) => void) | null>(null);
+
+/** ScrollView که با باز شدن کیبورد فضای خالی اضافه می‌کند و فیلد فوکوس‌شده را بالای کیبورد می‌آورد. */
+export function KeyboardAwareScroll({ children, contentContainerStyle, bottomInset = 0, ...rest }: ScrollViewProps & { bottomInset?: number }) {
+  const ref = useRef<ScrollInstance>(null);
+  const keyboard = useKeyboardHeight();
+  const scrollToField = useCallback((field: ViewInstance | null) => {
+    if (!field) return;
+    setTimeout(() => {
+      const inner = ref.current?.getInnerViewRef?.();
+      if (!inner) return;
+      field.measureLayout(inner as never, (_x: number, y: number) => ref.current?.scrollTo({ y: Math.max(0, y - 130), animated: true }), () => undefined);
+    }, 300);
+  }, []);
+  return (
+    <FieldScrollContext.Provider value={scrollToField}>
+      <ScrollView
+        ref={ref}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        {...rest}
+        contentContainerStyle={[contentContainerStyle, keyboard > 0 && { paddingBottom: keyboard + bottomInset + 24 }]}
+      >
+        {children}
+      </ScrollView>
+    </FieldScrollContext.Provider>
+  );
+}
+
 export function ScreenShell({ children }: PropsWithChildren) {
   const styles = useStyles();
   const palette = usePalette();
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
+      {!palette.colorful ? (
+        <View pointerEvents="none" style={styles.backdropLayer}>
+          <View style={[styles.blob, { top: -90, right: -70, width: 240, height: 240, backgroundColor: palette.petrol, opacity: 0.09 }]} />
+          <View style={[styles.blob, { top: 90, left: -110, width: 200, height: 200, backgroundColor: palette.chart, opacity: 0.07 }]} />
+        </View>
+      ) : null}
       {palette.colorful ? (
         <View pointerEvents="none" style={styles.backdropLayer}>
           <View style={styles.backdropBottom}>
@@ -39,14 +87,9 @@ export function ScreenShell({ children }: PropsWithChildren) {
           </View>
         </View>
       ) : null}
-      <ScrollView
-        contentContainerStyle={styles.screenContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        stickyHeaderIndices={[0]}
-      >
+      <KeyboardAwareScroll contentContainerStyle={styles.screenContent} stickyHeaderIndices={[0]}>
         {children}
-      </ScrollView>
+      </KeyboardAwareScroll>
     </SafeAreaView>
   );
 }
@@ -252,9 +295,11 @@ export function TextField({
   const palette = usePalette();
   const styles = useStyles();
   const [focused, setFocused] = useState(false);
+  const wrapRef = useRef<ViewInstance>(null);
+  const scrollToField = useContext(FieldScrollContext);
   const isNumericInput = keyboardType === "number-pad" || keyboardType === "numeric" || keyboardType === "decimal-pad";
   return (
-    <View style={styles.fieldWrap}>
+    <View ref={wrapRef} collapsable={false} style={styles.fieldWrap}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput
         value={value}
@@ -267,7 +312,7 @@ export function TextField({
         autoCapitalize={autoCapitalize}
         secureTextEntry={secureTextEntry}
         autoCorrect={secureTextEntry ? false : undefined}
-        onFocus={() => setFocused(true)}
+        onFocus={() => { setFocused(true); scrollToField?.(wrapRef.current); }}
         onBlur={() => setFocused(false)}
         textAlign="right"
         style={[styles.input, multiline && styles.inputMultiline, isNumericInput && styles.inputNumeric, focused && styles.inputFocused]}
@@ -290,6 +335,9 @@ export function Sheet({
   onClose: () => void;
 }>) {
   const styles = useStyles();
+  const keyboard = useKeyboardHeight();
+  const { height } = useWindowDimensions();
+  const maxHeight = Math.max(260, height - keyboard - 48);
   return (
     <Modal
       visible={visible}
@@ -297,13 +345,11 @@ export function Sheet({
       animationType="slide"
       onRequestClose={onClose}
       statusBarTranslucent
+      navigationBarTranslucent
     >
-      <View style={styles.modalBackdrop}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          style={styles.sheetKeyboard}
-        >
-          <View style={styles.sheet}>
+      <View style={[styles.modalBackdrop, { paddingBottom: keyboard }]}>
+        <View style={styles.sheetKeyboard}>
+          <View style={[styles.sheet, { maxHeight }]}>
             <View style={styles.sheetHandle} />
             <View style={styles.sheetHeader}>
               <View style={styles.sheetHeaderText}>
@@ -312,15 +358,11 @@ export function Sheet({
               </View>
               <IconButton icon="close" label="بستن" onPress={onClose} tone="light" />
             </View>
-            <ScrollView
-              contentContainerStyle={styles.sheetContent}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-            >
+            <KeyboardAwareScroll contentContainerStyle={styles.sheetContent} style={{ flexShrink: 1 }}>
               {children}
-            </ScrollView>
+            </KeyboardAwareScroll>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </View>
     </Modal>
   );
@@ -400,6 +442,7 @@ export function Notice({ text, tone = "info" }: { text: string; tone?: "info" | 
 
 const createStyles = (palette: Palette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.paper },
+  blob: { position: "absolute", borderRadius: 999 },
   backdropLayer: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden" },
   backdropBottom: { position: "absolute", bottom: 60, left: -70, transform: [{ rotate: "-8deg" }] },
   backdropTop: { position: "absolute", top: 120, right: -30, transform: [{ rotate: "12deg" }] },
@@ -407,16 +450,16 @@ const createStyles = (palette: Palette) => StyleSheet.create({
   pageHeader: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", gap: 14, marginBottom: 2, paddingVertical: 5, backgroundColor: palette.paper, zIndex: 2 },
   pageHeaderText: { flex: 1, alignItems: "flex-start" },
   eyebrow: { color: palette.muted, fontSize: 12, fontWeight: "600", marginBottom: 5, textAlign: "right", writingDirection: "rtl" },
-  pageTitle: { color: palette.ink, fontSize: 26, lineHeight: 34, fontWeight: "800", textAlign: "right", writingDirection: "rtl" },
+  pageTitle: { color: palette.ink, fontSize: 25, lineHeight: 34, fontWeight: "700", textAlign: "right", writingDirection: "rtl" },
   pageSubtitle: { color: palette.muted, fontSize: 13, lineHeight: 21, marginTop: 4, textAlign: "right", writingDirection: "rtl" },
   sectionHeading: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", minHeight: 28 },
   sectionTitle: { color: palette.ink, fontSize: 17, fontWeight: "700", textAlign: "right", writingDirection: "rtl" },
   textAction: { flexDirection: "row-reverse", alignItems: "center", gap: 2, paddingVertical: 4 },
   textActionLabel: { color: palette.accent, fontSize: 13, fontWeight: "700", textAlign: "right", writingDirection: "rtl" },
-  card: { backgroundColor: palette.surface, borderColor: palette.line, borderWidth: 1, borderRadius: 22, padding: 16, gap: 12 },
-  button: { minHeight: 48, borderRadius: 15, paddingHorizontal: 16, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8 },
+  card: { backgroundColor: palette.surface, borderColor: palette.line, borderWidth: StyleSheet.hairlineWidth, borderRadius: 24, padding: 16, gap: 12, shadowColor: "#0B2220", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  button: { minHeight: 50, borderRadius: 18, paddingHorizontal: 16, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8 },
   buttonCompact: { minHeight: 39, borderRadius: 13, paddingHorizontal: 13 },
-  buttonPrimary: { backgroundColor: palette.petrol },
+  buttonPrimary: { backgroundColor: palette.petrol, shadowColor: palette.petrol, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
   buttonSoft: { backgroundColor: palette.greenSoft },
   buttonOutline: { backgroundColor: palette.surface, borderColor: palette.line, borderWidth: 1 },
   buttonDanger: { backgroundColor: palette.coralSoft },
@@ -430,22 +473,22 @@ const createStyles = (palette: Palette) => StyleSheet.create({
   buttonLightText: { color: palette.accent },
   pressed: { opacity: 0.76, transform: [{ scale: 0.985 }] },
   disabled: { opacity: 0.48 },
-  iconButton: { width: 38, height: 38, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  iconButton: { width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   chipRow: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 8 },
-  chip: { minHeight: 35, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surface, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6 },
+  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surface, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6 },
   chipSelected: { backgroundColor: palette.petrol, borderColor: palette.petrol },
   chipText: { color: palette.muted, fontSize: 12, fontWeight: "600", textAlign: "right", writingDirection: "rtl" },
   chipTextSelected: { color: palette.onPetrol },
   fieldWrap: { gap: 7 },
   fieldLabel: { color: palette.ink, fontSize: 13, fontWeight: "700", textAlign: "right", writingDirection: "rtl" },
-  input: { fontFamily: "Vazirmatn_400Regular", minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.inputBg, paddingHorizontal: 13, paddingVertical: 10, color: palette.ink, fontSize: 14, textAlign: "right", writingDirection: "rtl" },
+  input: { fontFamily: FONT_REGULAR, minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.inputBg, paddingHorizontal: 13, paddingVertical: 10, color: palette.ink, fontSize: scaledSize(14), textAlign: "right", writingDirection: "rtl" },
   inputNumeric: { writingDirection: "ltr", fontVariant: ["tabular-nums"] },
   inputFocused: { borderColor: palette.petrol, backgroundColor: palette.surface },
   inputMultiline: { minHeight: 90, textAlignVertical: "top" },
   fieldHelper: { color: palette.muted, fontSize: 11, lineHeight: 17, textAlign: "right", writingDirection: "rtl" },
   modalBackdrop: { flex: 1, backgroundColor: "rgba(13, 31, 30, 0.38)", justifyContent: "flex-end", alignItems: "center" },
-  sheetKeyboard: { width: "100%", maxWidth: 560, maxHeight: "92%", justifyContent: "flex-end" },
-  sheet: { maxHeight: "92%", backgroundColor: palette.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 10, paddingHorizontal: 20, paddingBottom: 20 },
+  sheetKeyboard: { width: "100%", maxWidth: 560, justifyContent: "flex-end" },
+  sheet: { backgroundColor: palette.paper, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 10, paddingHorizontal: 20, paddingBottom: 20 },
   sheetHandle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: palette.handle, marginBottom: 16 },
   sheetHeader: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", gap: 14, marginBottom: 14 },
   sheetHeaderText: { flex: 1, alignItems: "flex-start" },
@@ -465,7 +508,7 @@ const createStyles = (palette: Palette) => StyleSheet.create({
   badgeTextSoon: { color: palette.amberInk },
   badgeTextDone: { color: palette.accent },
   badgeTextNeutral: { color: palette.muted },
-  emptyState: { alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 30, paddingHorizontal: 20, backgroundColor: palette.surface, borderRadius: 22, borderWidth: 1, borderColor: palette.line },
+  emptyState: { alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 30, paddingHorizontal: 20, backgroundColor: palette.surface, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.line },
   emptyIcon: { width: 58, height: 58, borderRadius: 21, backgroundColor: palette.greenSoft, alignItems: "center", justifyContent: "center", marginBottom: 2 },
   emptyTitle: { color: palette.ink, fontSize: 16, fontWeight: "800", textAlign: "center", writingDirection: "rtl" },
   emptyMessage: { color: palette.muted, fontSize: 13, lineHeight: 21, textAlign: "center", writingDirection: "rtl" },
