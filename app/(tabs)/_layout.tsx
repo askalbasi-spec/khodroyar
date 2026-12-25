@@ -14,7 +14,8 @@ const TABS: { name: string; title: string; icon: TabIcon }[] = [
   { name: "index", title: "خانه", icon: "home-variant-outline" },
   { name: "cars", title: "خودروها", icon: "car-multiple" },
   { name: "records", title: "سوابق", icon: "notebook-outline" },
-  { name: "reminders", title: "نگهداری", icon: "calendar-clock" },
+  { name: "reminders", title: "نگهداری", icon: "wrench-clock" },
+  { name: "events", title: "رویدادها", icon: "calendar-star" },
   { name: "settings", title: "بیشتر", icon: "dots-horizontal-circle-outline" },
 ];
 
@@ -60,7 +61,7 @@ export default function TabLayout() {
             title: tab.title,
             tabBarAccessibilityLabel: tab.title,
             tabBarLabel: ({ color }) => (
-              <Text numberOfLines={1} allowFontScaling={false} style={{ color, fontSize: 11.5, fontFamily: "Plex_600SemiBold", textAlign: "center", writingDirection: "rtl", marginTop: 1 }}>
+              <Text numberOfLines={1} allowFontScaling={false} style={{ color, fontSize: 12, fontFamily: "Plex_600SemiBold", textAlign: "center", writingDirection: "rtl", marginTop: 1 }}>
                 {tab.title}
               </Text>
             ),

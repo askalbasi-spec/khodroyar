@@ -180,3 +180,25 @@ describe("alarm plan", () => {
     expect(planAlarmTimes("bad", { hour: 9, leadDays: 1 }, now)).toEqual([]);
   });
 });
+
+import { eventKindInfo, flattenPlans, planProgress, planStatus, sortPlans } from "../lib/khodroyar/events";
+import { migrateLocalGarageData } from "../lib/khodroyar/types";
+
+describe("events and plans", () => {
+  const event = { id: "e1", vehicleId: "v1", kind: "accident", title: "تصادف", date: "2026-12-01", createdAt: "", plans: [
+    { id: "p1", title: "الف", dueDate: "2026-12-25", done: false }, { id: "p2", title: "ب", dueDate: "2026-12-20", done: false },
+    { id: "p3", title: "ج", done: false }, { id: "p4", title: "د", dueDate: "2026-12-10", done: true }, { id: "p5", title: "ه", dueDate: "2026-12-30", done: false },
+  ] } as never;
+  it("classifies and sorts plans", () => {
+    const today = "2026-12-25";
+    expect(planStatus((event as { plans: never[] }).plans[0], today)).toBe("today");
+    const order = sortPlans(flattenPlans([event]), today).map((x) => x.plan.id);
+    expect(order).toEqual(["p2", "p1", "p5", "p3", "p4"]);
+    expect(planProgress(event)).toEqual({ done: 1, total: 5 });
+  });
+  it("knows kinds and migrates old data without events", () => {
+    expect(eventKindInfo("accident").plans.length).toBeGreaterThan(0);
+    expect(eventKindInfo("zzz" as never).kind).toBe("other");
+    expect(migrateLocalGarageData({ schemaVersion: 3, vehicles: [], entries: [], reminders: [] })?.events).toEqual([]);
+  });
+});

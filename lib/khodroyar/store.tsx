@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { trpc } from "@/lib/trpc";
 import { SAMPLE_DATA } from "./seed";
 import { migrateLocalGarageData } from "./types";
-import type { EntryInput, GaragePreferences, LocalGarageData, ReminderInput, Vehicle, VehicleDocument, VehicleDocumentInput, VehicleEntry, VehicleInput, VehicleReminder } from "./types";
+import type { EventInput, VehicleEvent, EntryInput, GaragePreferences, LocalGarageData, ReminderInput, Vehicle, VehicleDocument, VehicleDocumentInput, VehicleEntry, VehicleInput, VehicleReminder } from "./types";
 import { mergeGarageData, toCloudSnapshot } from "./sync";
 
 const STORAGE_KEY = "khodroyar.local.v1";
@@ -36,6 +36,9 @@ type GarageStore = {
   addDocument: (input: VehicleDocumentInput) => string;
   updateDocument: (id: string, patch: Partial<VehicleDocument>) => void;
   deleteDocument: (id: string) => void;
+  addEvent: (input: EventInput) => string;
+  updateEvent: (id: string, patch: Partial<VehicleEvent>) => void;
+  deleteEvent: (id: string) => void;
   replaceData: (data: unknown) => boolean;
   setNotificationsEnabled: (enabled: boolean) => void;
   updatePreferences: (patch: Partial<GaragePreferences>) => void;
@@ -254,7 +257,7 @@ export function KhodroyarProvider({ children }: { children: React.ReactNode }) {
     commit((current) => ({ ...current, vehicles: current.vehicles.map((vehicle) => vehicle.id === id ? { ...vehicle, ...input, sample: false } : vehicle) }));
   }, [commit]);
   const deleteVehicle = useCallback((id: string) => {
-    commit((current) => ({ ...current, vehicles: current.vehicles.filter((vehicle) => vehicle.id !== id), entries: current.entries.filter((entry) => entry.vehicleId !== id), reminders: current.reminders.filter((reminder) => reminder.vehicleId !== id), documents: current.documents.filter((document) => document.vehicleId !== id) }));
+    commit((current) => ({ ...current, vehicles: current.vehicles.filter((vehicle) => vehicle.id !== id), entries: current.entries.filter((entry) => entry.vehicleId !== id), reminders: current.reminders.filter((reminder) => reminder.vehicleId !== id), documents: current.documents.filter((document) => document.vehicleId !== id), events: (current.events ?? []).filter((event) => event.vehicleId !== id) }));
   }, [commit]);
   const addEntry = useCallback((input: EntryInput) => {
     const id = makeId("entry");
@@ -262,6 +265,13 @@ export function KhodroyarProvider({ children }: { children: React.ReactNode }) {
     return id;
   }, [commit]);
   const deleteEntry = useCallback((id: string) => commit((current) => ({ ...current, entries: current.entries.filter((entry) => entry.id !== id) })), [commit]);
+  const addEvent = useCallback((input: EventInput) => {
+    const id = makeId("event");
+    commit((current) => ({ ...current, events: [{ plans: [], ...input, id, createdAt: new Date().toISOString() }, ...(current.events ?? [])] }));
+    return id;
+  }, [commit]);
+  const updateEvent = useCallback((id: string, patch: Partial<VehicleEvent>) => commit((current) => ({ ...current, events: (current.events ?? []).map((event) => event.id === id ? { ...event, ...patch } : event) })), [commit]);
+  const deleteEvent = useCallback((id: string) => commit((current) => ({ ...current, events: (current.events ?? []).filter((event) => event.id !== id) })), [commit]);
   const addReminder = useCallback((input: ReminderInput) => commit((current) => ({ ...current, reminders: [{ ...input, done: false }, ...current.reminders] })), [commit]);
   const updateReminder = useCallback((id: string, patch: Partial<VehicleReminder>) => commit((current) => ({ ...current, reminders: current.reminders.map((reminder) => reminder.id === id ? { ...reminder, ...patch } : reminder) })), [commit]);
   const deleteReminder = useCallback((id: string) => commit((current) => ({ ...current, reminders: current.reminders.filter((reminder) => reminder.id !== id) })), [commit]);
@@ -325,7 +335,7 @@ export function KhodroyarProvider({ children }: { children: React.ReactNode }) {
   }, [commit]);
 
   const hasSampleData = data.vehicles.some((item) => item.sample) || data.entries.some((item) => item.sample) || data.reminders.some((item) => item.sample) || data.documents.some((item) => item.sample);
-  const value = useMemo<GarageStore>(() => ({ data, hydrated, hasSampleData, preferences, familyLink, syncStatus, storageError, dismissStorageError, addVehicle, updateVehicle, deleteVehicle, addEntry, deleteEntry, addReminder, updateReminder, deleteReminder, addDocument, updateDocument, deleteDocument, replaceData, setNotificationsEnabled, updatePreferences, connectFamily, disconnectFamily, syncNow, clearSampleData }), [data, hydrated, hasSampleData, preferences, familyLink, syncStatus, storageError, dismissStorageError, addVehicle, updateVehicle, deleteVehicle, addEntry, deleteEntry, addReminder, updateReminder, deleteReminder, addDocument, updateDocument, deleteDocument, replaceData, setNotificationsEnabled, updatePreferences, connectFamily, disconnectFamily, syncNow, clearSampleData]);
+  const value = useMemo<GarageStore>(() => ({ data, hydrated, hasSampleData, preferences, familyLink, syncStatus, storageError, dismissStorageError, addVehicle, updateVehicle, deleteVehicle, addEntry, deleteEntry, addReminder, updateReminder, deleteReminder, addDocument, updateDocument, deleteDocument, addEvent, updateEvent, deleteEvent, replaceData, setNotificationsEnabled, updatePreferences, connectFamily, disconnectFamily, syncNow, clearSampleData }), [data, hydrated, hasSampleData, preferences, familyLink, syncStatus, storageError, dismissStorageError, addVehicle, updateVehicle, deleteVehicle, addEntry, deleteEntry, addReminder, updateReminder, deleteReminder, addDocument, updateDocument, deleteDocument, addEvent, updateEvent, deleteEvent, replaceData, setNotificationsEnabled, updatePreferences, connectFamily, disconnectFamily, syncNow, clearSampleData]);
   return <GarageStoreContext.Provider value={value}>{children}</GarageStoreContext.Provider>;
 }
 

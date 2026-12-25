@@ -97,7 +97,7 @@ export default function SettingsScreen() {
   );
 
   return (
-    <ScreenShell>
+    <ScreenShell scene="settings">
       <PageHeader eyebrow="خودرویار" title="بیشتر" subtitle="ظاهر، اعلان‌ها، پشتیبان و اشتراک" />
 
       <Card>

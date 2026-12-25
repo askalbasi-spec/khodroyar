@@ -28,7 +28,7 @@ export default function ProfileScreen() {
 
   if (!profile) {
     return (
-      <ScreenShell>
+      <ScreenShell scene="settings">
         <View style={styles.top}><IconButton icon="arrow-right" label="بازگشت" onPress={() => router.back()} /><Text style={[styles.title, { color: palette.ink }]}>حساب کاربری</Text></View>
         <Notice text="هنوز حسابی نساخته‌اید. برنامه را ببندید و دوباره باز کنید تا صفحهٔ ساخت حساب نمایش داده شود، یا از «حذف حساب» در صورت وجود استفاده کنید." />
       </ScreenShell>
@@ -62,7 +62,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScreenShell>
+    <ScreenShell scene="settings">
       <View style={styles.top}>
         <IconButton icon="arrow-right" label="بازگشت" onPress={() => router.back()} />
         <Text style={[styles.title, { color: palette.ink }]}>حساب کاربری</Text>

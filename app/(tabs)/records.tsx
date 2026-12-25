@@ -168,7 +168,7 @@ export default function RecordsScreen() {
   };
 
   return (
-    <ScreenShell>
+    <ScreenShell scene="records">
       <PageHeader
         eyebrow="دفتر هزینه و نگهداری"
         title="سوابق"

@@ -76,8 +76,38 @@ export interface LocalGarageData {
   entries: VehicleEntry[];
   reminders: VehicleReminder[];
   documents: VehicleDocument[];
+  /** رویدادهای دیگر خودرو (تصادف، خرابی، جریمه و ...) به‌همراه برنامه‌های پیگیری */
+  events?: VehicleEvent[];
   tombstones: Record<string, string>;
 }
+
+export type EventKind = "accident" | "breakdown" | "fine" | "inspection" | "wash" | "trip" | "modification" | "other";
+
+export interface EventPlan {
+  id: string;
+  title: string;
+  dueDate?: string;
+  done: boolean;
+  notificationId?: string;
+}
+
+export interface VehicleEvent {
+  id: string;
+  vehicleId: string;
+  kind: EventKind;
+  title: string;
+  date: string;
+  odometer?: number;
+  cost?: number;
+  location?: string;
+  note?: string;
+  /** عکس رویداد (مثلاً صحنهٔ تصادف)؛ فقط روی همین دستگاه */
+  photoUri?: string;
+  plans: EventPlan[];
+  createdAt: string;
+}
+
+export type EventInput = Omit<VehicleEvent, "id" | "createdAt" | "plans"> & { plans?: EventPlan[] };
 
 export interface VehicleInput {
   name: string;
@@ -151,6 +181,7 @@ export function migrateLocalGarageData(value: unknown): LocalGarageData | null {
     entries: record.entries as VehicleEntry[],
     reminders: record.reminders as VehicleReminder[],
     documents: documents as VehicleDocument[],
+    events: Array.isArray(record.events) ? record.events as VehicleEvent[] : [],
     tombstones,
   };
 }

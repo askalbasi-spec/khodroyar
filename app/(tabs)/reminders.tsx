@@ -143,7 +143,7 @@ export default function RemindersScreen() {
   };
 
   return (
-    <ScreenShell>
+    <ScreenShell scene="maintenance">
       <PageHeader
         eyebrow="سرویس‌ها و موعدها"
         title="نگهداری"

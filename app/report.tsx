@@ -61,7 +61,7 @@ export default function ReportScreen() {
   };
 
   return (
-    <ScreenShell>
+    <ScreenShell scene="records">
       <View style={styles.top}>
         <IconButton icon="arrow-right" label="بازگشت" onPress={() => router.back()} />
         <Text style={[styles.title, { color: palette.ink }]}>گزارش‌گیری</Text>

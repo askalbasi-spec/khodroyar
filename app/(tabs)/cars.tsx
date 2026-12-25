@@ -70,7 +70,7 @@ export default function CarsScreen() {
   };
 
   return (
-    <ScreenShell>
+    <ScreenShell scene="cars">
       <PageHeader
         eyebrow="پارکینگ خانواده"
         title="خودروها"

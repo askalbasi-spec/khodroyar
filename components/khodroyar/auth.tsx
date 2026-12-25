@@ -133,7 +133,7 @@ export function LoginScreen() {
   };
 
   const wipe = () => {
-    replaceData({ schemaVersion: 3, vehicles: [], entries: [], reminders: [], documents: [], tombstones: {} });
+    replaceData({ schemaVersion: 3, vehicles: [], entries: [], reminders: [], documents: [], events: [], tombstones: {} });
     resetProfile();
     setForgot(false);
   };

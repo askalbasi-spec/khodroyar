@@ -124,3 +124,6 @@ export const pickAvatarPhoto = (previousUri?: string) => pickImageInto("avatar",
 
 /** عکس فاکتور سابقه را انتخاب و در پوشهٔ خصوصی اپ کپی می‌کند. */
 export const pickReceiptPhoto = (previousUri?: string) => pickImageInto("receipts", previousUri);
+
+/** عکس رویداد (مثلاً صحنهٔ تصادف) را در پوشهٔ خصوصی اپ کپی می‌کند. */
+export const pickEventPhoto = (previousUri?: string) => pickImageInto("events", previousUri);

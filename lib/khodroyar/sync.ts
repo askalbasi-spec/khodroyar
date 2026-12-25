@@ -72,6 +72,8 @@ export function mergeGarageData(localValue: unknown, remoteValue: unknown): Loca
     entries: [...entries, ...local.entries.filter((item) => item.sample)],
     reminders: [...reminders, ...local.reminders.filter((item) => item.sample)],
     documents: [...documents, ...local.documents.filter((item) => item.sample)],
+    // رویدادها فقط محلی‌اند و همگام نمی‌شوند.
+    events: (local.events ?? []).filter((event) => validVehicleIds.has(event.vehicleId) || vehicles.length === 0),
     tombstones,
   };
 }

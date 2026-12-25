@@ -91,7 +91,7 @@ export default function DocumentsScreen() {
 
   if (!isPro) {
     return (
-      <ScreenShell>
+      <ScreenShell scene="cars">
         <PageHeader eyebrow="خودرویار پرو" title="کیف اسناد" trailing={<IconButton icon="arrow-right" label="بازگشت" onPress={() => router.back()} />} />
         <EmptyState icon="folder-lock-outline" title="کیف اسناد ویژهٔ پرو است" message="عکس یا PDF بیمه، کارت و معاینهٔ فنی را کنار خودرو نگه دارید و برای تاریخ انقضا یادآور بگیرید."
           action={<AppButton label="مشاهدهٔ طرح‌ها" onPress={() => setPaywall(true)} />} />
@@ -101,7 +101,7 @@ export default function DocumentsScreen() {
   }
 
   return (
-    <ScreenShell>
+    <ScreenShell scene="cars">
       <PageHeader eyebrow="خودرویار پرو" title="کیف اسناد" subtitle="فایل‌ها فقط روی همین دستگاه می‌مانند"
         trailing={<IconButton icon="arrow-right" label="بازگشت" onPress={() => router.back()} />} />
       {notice ? <Notice text={notice} tone="success" /> : null}

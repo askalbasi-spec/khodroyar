@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewProps, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
 import { FONT_REGULAR, Text, scaledSize } from "./text";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Image } from "expo-image";
 
 import { usePalette } from "@/lib/khodroyar/appearance";
 import type { Palette } from "@/lib/khodroyar/palette";
@@ -66,27 +67,37 @@ export function KeyboardAwareScroll({ children, contentContainerStyle, bottomIns
   );
 }
 
-export function ScreenShell({ children }: PropsWithChildren) {
+export type SceneName = "home" | "cars" | "records" | "maintenance" | "events" | "settings";
+
+const SCENES: Record<SceneName, number> = {
+  home: require("../../assets/scenes/home.webp"),
+  cars: require("../../assets/scenes/cars.webp"),
+  records: require("../../assets/scenes/records.webp"),
+  maintenance: require("../../assets/scenes/maintenance.webp"),
+  events: require("../../assets/scenes/events.webp"),
+  settings: require("../../assets/scenes/settings.webp"),
+};
+
+const isDarkColor = (hex: string) => {
+  const m = /^#([0-9a-f]{6})/i.exec(hex);
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  return ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) < 110;
+};
+
+export function ScreenShell({ children, scene = "home" }: PropsWithChildren<{ scene?: SceneName }>) {
   const styles = useStyles();
   const palette = usePalette();
+  const dark = isDarkColor(palette.paper);
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
-      {!palette.colorful ? (
-        <View pointerEvents="none" style={styles.backdropLayer}>
-          <View style={[styles.blob, { top: -90, right: -70, width: 240, height: 240, backgroundColor: palette.petrol, opacity: 0.09 }]} />
-          <View style={[styles.blob, { top: 90, left: -110, width: 200, height: 200, backgroundColor: palette.chart, opacity: 0.07 }]} />
-        </View>
-      ) : null}
-      {palette.colorful ? (
-        <View pointerEvents="none" style={styles.backdropLayer}>
-          <View style={styles.backdropBottom}>
-            <MaterialCommunityIcons name={palette.backdropIcon as KhodroyarIconName} size={330} color={palette.backdrop} />
-          </View>
-          <View style={styles.backdropTop}>
-            <MaterialCommunityIcons name="road-variant" size={150} color={palette.backdrop} />
-          </View>
-        </View>
-      ) : null}
+      <View pointerEvents="none" style={styles.backdropLayer}>
+        <Image source={SCENES[scene]} style={{ flex: 1 }} contentFit="cover" contentPosition="bottom" transition={0} />
+        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: palette.paper, opacity: dark ? 0.72 : 0.38 }} />
+        {palette.colorful ? (
+          <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: palette.petrol, opacity: dark ? 0.06 : 0.05 }} />
+        ) : null}
+      </View>
       <KeyboardAwareScroll contentContainerStyle={styles.screenContent} stickyHeaderIndices={[0]}>
         {children}
       </KeyboardAwareScroll>
@@ -456,7 +467,7 @@ const createStyles = (palette: Palette) => StyleSheet.create({
   sectionTitle: { color: palette.ink, fontSize: 17, fontWeight: "700", textAlign: "right", writingDirection: "rtl" },
   textAction: { flexDirection: "row-reverse", alignItems: "center", gap: 2, paddingVertical: 4 },
   textActionLabel: { color: palette.accent, fontSize: 13, fontWeight: "700", textAlign: "right", writingDirection: "rtl" },
-  card: { backgroundColor: palette.surface, borderColor: palette.line, borderWidth: StyleSheet.hairlineWidth, borderRadius: 24, padding: 16, gap: 12, shadowColor: "#0B2220", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  card: { backgroundColor: palette.surface.length === 7 ? palette.surface + "EB" : palette.surface, borderColor: palette.line, borderWidth: StyleSheet.hairlineWidth, borderRadius: 24, padding: 16, gap: 12, shadowColor: "#0B2220", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
   button: { minHeight: 50, borderRadius: 18, paddingHorizontal: 16, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8 },
   buttonCompact: { minHeight: 39, borderRadius: 13, paddingHorizontal: 13 },
   buttonPrimary: { backgroundColor: palette.petrol, shadowColor: palette.petrol, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
