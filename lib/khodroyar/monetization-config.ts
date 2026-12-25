@@ -11,6 +11,9 @@ export const MONETIZATION = {
   priceYearlyLabel: process.env.EXPO_PUBLIC_PRO_YEARLY_PRICE ?? "۷۹۰٬۰۰۰ تومان / سال",
   tapsellBannerZone: process.env.EXPO_PUBLIC_TAPSELL_BANNER_ZONE ?? "",
   tapsellInterstitialZone: process.env.EXPO_PUBLIC_TAPSELL_INTERSTITIAL_ZONE ?? "",
+  adiveryAppId: process.env.EXPO_PUBLIC_ADIVERY_APP_ID ?? "",
+  adiveryBannerPlacement: process.env.EXPO_PUBLIC_ADIVERY_BANNER ?? "",
+  adiveryInterstitialPlacement: process.env.EXPO_PUBLIC_ADIVERY_INTERSTITIAL ?? "",
   supportEmail: process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? "",
   privacyUrl: process.env.EXPO_PUBLIC_PRIVACY_URL ?? "",
 } as const;

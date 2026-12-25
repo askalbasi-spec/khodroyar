@@ -41,6 +41,9 @@ importers:
       '@trpc/server':
         specifier: 11.7.2
         version: 11.7.2(typescript@6.0.3)
+      adivery:
+        specifier: 4.10.0
+        version: 4.10.0(react-native@0.88.2(@babel/core@7.28.5)(@react-native/metro-config@0.88.1(@babel/core@7.28.5))(@types/react@19.3.2)(react@19.3.0))(react@19.3.0)
       axios:
         specifier: ^1.13.2
         version: 1.13.2
@@ -2467,6 +2470,12 @@ packages:
     resolution: {integrity: sha512-NZyJarBfL7nWwIq+FDL6Zp/yHEhePMNnnJ0y3qfieCrmNvYct8uvtiV41UvlSe6apAfk0fY1FbWx+NwfmpvtTg==}
     engines: {node: '>=0.4.0'}
     hasBin: true
+
+  adivery@4.10.0:
+    resolution: {integrity: sha512-4Jr65MG3vpbOY97ZTUM9QUGDt7pFNcO31v8ddqBidCznEO1v7KWRVlx/2VtXfHGhz1KGapPofWSvzfXTnP6n1Q==}
+    peerDependencies:
+      react: '*'
+      react-native: '*'
 
   agent-base@7.1.4:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
@@ -8084,6 +8093,11 @@ snapshots:
       acorn: 8.15.0
 
   acorn@8.15.0: {}
+
+  adivery@4.10.0(react-native@0.88.2(@babel/core@7.28.5)(@react-native/metro-config@0.88.1(@babel/core@7.28.5))(@types/react@19.3.2)(react@19.3.0))(react@19.3.0):
+    dependencies:
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.28.5)(@react-native/metro-config@0.88.1(@babel/core@7.28.5))(@types/react@19.3.2)(react@19.3.0)
 
   agent-base@7.1.4: {}
 

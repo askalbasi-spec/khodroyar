@@ -1,10 +1,10 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { PixelRatio, Platform, StyleSheet, Text } from "react-native";
+import { PixelRatio, Platform, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HapticTab } from "@/components/haptic-tab";
-import { useBottomBanner } from "@/lib/khodroyar/ads";
+import { AdiveryBannerBar, useBottomBanner } from "@/lib/khodroyar/ads";
 import { usePalette } from "@/lib/khodroyar/appearance";
 import { usePro } from "@/lib/khodroyar/pro";
 
@@ -29,6 +29,7 @@ export default function TabLayout() {
   useBottomBanner(!isPro, Math.round(tabHeight * PixelRatio.get()));
 
   return (
+    <View style={{ flex: 1 }}>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -70,5 +71,7 @@ export default function TabLayout() {
         />
       ))}
     </Tabs>
+    {!isPro ? <AdiveryBannerBar bottom={tabHeight} /> : null}
+    </View>
   );
 }
