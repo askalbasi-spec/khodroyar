@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 
 import { usePalette } from "@/lib/khodroyar/appearance";
+import { usePro } from "@/lib/khodroyar/pro";
 import type { Palette } from "@/lib/khodroyar/palette";
 
 export { usePalette };
@@ -78,6 +79,9 @@ const SCENES: Record<SceneName, number> = {
   settings: require("../../assets/scenes/settings.webp"),
 };
 
+/** پس‌زمینه‌های رایگان؛ بقیه با پرو یا بستهٔ تم باز می‌شوند. */
+export const FREE_SCENES: SceneName[] = ["home", "settings"];
+
 const isDarkColor = (hex: string) => {
   const m = /^#([0-9a-f]{6})/i.exec(hex);
   if (!m) return false;
@@ -89,10 +93,12 @@ export function ScreenShell({ children, scene = "home" }: PropsWithChildren<{ sc
   const styles = useStyles();
   const palette = usePalette();
   const dark = isDarkColor(palette.paper);
+  const { themesUnlocked } = usePro();
+  const shown: SceneName = themesUnlocked || FREE_SCENES.includes(scene) ? scene : "home";
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
       <View pointerEvents="none" style={styles.backdropLayer}>
-        <Image source={SCENES[scene]} style={{ flex: 1 }} contentFit="cover" contentPosition="center" transition={0} />
+        <Image source={SCENES[shown]} style={{ flex: 1 }} contentFit="cover" contentPosition="center" transition={0} />
         <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: palette.paper, opacity: dark ? 0.78 : 0.5 }} />
         {palette.colorful ? (
           <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: palette.petrol, opacity: dark ? 0.06 : 0.05 }} />

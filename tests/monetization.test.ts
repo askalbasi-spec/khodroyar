@@ -148,8 +148,8 @@ describe("profile login", () => {
 });
 
 describe("themes", () => {
-  it("has five themes: two free and three pro with colorful backdrops", () => {
-    expect(THEMES).toHaveLength(5);
+  it("has ten themes: two free and eight paid with colorful backdrops", () => {
+    expect(THEMES).toHaveLength(10);
     expect(THEMES.filter((t) => !t.pro)).toHaveLength(2);
     THEMES.forEach((t) => {
       expect(buildPalette(t.id, "light").colorful).toBe(t.pro);

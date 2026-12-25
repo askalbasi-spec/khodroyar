@@ -1,3 +1,6 @@
+import { UpgradeSheet } from "@/components/khodroyar/paywall";
+import { FREE_LIMITS, canAddWithin } from "@/lib/khodroyar/entitlement";
+import { usePro } from "@/lib/khodroyar/pro";
 import { useState, useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/khodroyar/text";
@@ -19,12 +22,15 @@ export default function CarsScreen() {
   const router = useRouter();
   const { data, addVehicle, updateVehicle, deleteVehicle } = useGarageStore();
   const [sheetVisible, setSheetVisible] = useState(false);
+  const { isPro } = usePro();
+  const [limitOpen, setLimitOpen] = useState(false);
   const [editing, setEditing] = useState<Vehicle | null>(null);
   const [deleting, setDeleting] = useState<Vehicle | null>(null);
   const [form, setForm] = useState(blankForm);
   const [error, setError] = useState("");
 
   const openNew = () => {
+    if (!canAddWithin(FREE_LIMITS.vehicles, data.vehicles.length, isPro)) { setLimitOpen(true); return; }
     setEditing(null);
     setForm({ ...blankForm, currentKm: "0" });
     setError("");
@@ -71,6 +77,7 @@ export default function CarsScreen() {
 
   return (
     <ScreenShell scene="cars">
+      <UpgradeSheet visible={limitOpen} message="نسخهٔ رایگان تا ۱ خودرو را پشتیبانی می‌کند. با پرو تعداد خودروها نامحدود است." onClose={() => setLimitOpen(false)} />
       <PageHeader
         eyebrow="پارکینگ خانواده"
         title="خودروها"

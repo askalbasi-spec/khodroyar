@@ -9,6 +9,12 @@ export const MONETIZATION = {
   // قیمت فقط برای نمایش است و باید با مقدار ثبت‌شده در پنل بازار یکی باشد.
   priceMonthlyLabel: process.env.EXPO_PUBLIC_PRO_MONTHLY_PRICE ?? "۹۹٬۰۰۰ تومان / ماه",
   priceYearlyLabel: process.env.EXPO_PUBLIC_PRO_YEARLY_PRICE ?? "۷۹۰٬۰۰۰ تومان / سال",
+  skuNoAds: process.env.EXPO_PUBLIC_SKU_NO_ADS ?? "remove_ads",
+  skuThemePack: process.env.EXPO_PUBLIC_SKU_THEME_PACK ?? "theme_pack",
+  skuLifetime: process.env.EXPO_PUBLIC_SKU_LIFETIME ?? "pro_lifetime",
+  priceNoAdsLabel: process.env.EXPO_PUBLIC_PRICE_NO_ADS ?? "۱۹٬۰۰۰ تومان",
+  priceThemePackLabel: process.env.EXPO_PUBLIC_PRICE_THEME_PACK ?? "۲۹٬۰۰۰ تومان",
+  priceLifetimeLabel: process.env.EXPO_PUBLIC_PRICE_LIFETIME ?? "۲۴۹٬۰۰۰ تومان",
   tapsellBannerZone: process.env.EXPO_PUBLIC_TAPSELL_BANNER_ZONE ?? "",
   tapsellInterstitialZone: process.env.EXPO_PUBLIC_TAPSELL_INTERSTITIAL_ZONE ?? "",
   adiveryAppId: process.env.EXPO_PUBLIC_ADIVERY_APP_ID ?? "",

@@ -44,7 +44,7 @@ export default function RemindersScreen() {
   const styles = useStyles();
   const router = useRouter();
   const { data, addReminder, updateReminder, deleteReminder, preferences } = useGarageStore();
-  const { isPro } = usePro();
+  const { adsFree: isPro } = usePro();
   const [filter, setFilter] = useState<ReminderFilter>("active");
   const [sheetVisible, setSheetVisible] = useState(false);
   const [form, setForm] = useState<ReminderForm>(() => newReminderForm(data.vehicles[0]?.id));

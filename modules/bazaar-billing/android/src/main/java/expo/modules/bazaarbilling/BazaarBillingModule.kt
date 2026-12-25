@@ -86,6 +86,43 @@ class BazaarBillingModule : Module() {
       }
     }
 
+    AsyncFunction("purchase") { productId: String, payload: String, promise: Promise ->
+      val p = payment
+        ?: return@AsyncFunction promise.reject(CodedException("E_NOT_CONNECTED", "not connected", null))
+      val activity = appContext.currentActivity as? ComponentActivity
+        ?: return@AsyncFunction promise.reject(CodedException("E_NO_ACTIVITY", "activity unavailable", null))
+      var settled = false
+      main.post {
+        p.purchaseProduct(
+          registry = activity.activityResultRegistry,
+          request = PurchaseRequest(productId = productId, payload = payload),
+        ) {
+          purchaseFlowBegan { }
+          failedToBeginFlow { t ->
+            if (!settled) { settled = true; promise.reject(CodedException("E_BEGIN", t.message ?: "failed to begin", t)) }
+          }
+          purchaseSucceed { info ->
+            if (!settled) { settled = true; promise.resolve(toMap(info)) }
+          }
+          purchaseCanceled {
+            if (!settled) { settled = true; promise.reject(CodedException("E_CANCELED", "canceled", null)) }
+          }
+          purchaseFailed { t ->
+            if (!settled) { settled = true; promise.reject(CodedException("E_PURCHASE", t.message ?: "purchase failed", t)) }
+          }
+        }
+      }
+    }
+
+    AsyncFunction("getPurchasedProducts") { promise: Promise ->
+      val p = payment
+        ?: return@AsyncFunction promise.reject(CodedException("E_NOT_CONNECTED", "not connected", null))
+      p.getPurchasedProducts {
+        querySucceed { list -> promise.resolve(list.map { toMap(it) }) }
+        queryFailed { t -> promise.reject(CodedException("E_QUERY", t.message ?: "query failed", t)) }
+      }
+    }
+
     AsyncFunction("getActiveSubscriptions") { promise: Promise ->
       val p = payment
         ?: return@AsyncFunction promise.reject(CodedException("E_NOT_CONNECTED", "not connected", null))

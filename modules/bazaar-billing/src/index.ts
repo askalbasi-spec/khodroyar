@@ -13,6 +13,8 @@ export interface BazaarPurchase {
 interface BazaarBillingNative {
   connect(rsaPublicKey: string): Promise<boolean>;
   subscribe(productId: string, payload: string): Promise<BazaarPurchase>;
+  purchase(productId: string, payload: string): Promise<BazaarPurchase>;
+  getPurchasedProducts(): Promise<BazaarPurchase[]>;
   getActiveSubscriptions(): Promise<BazaarPurchase[]>;
   disconnect(): Promise<void>;
 }

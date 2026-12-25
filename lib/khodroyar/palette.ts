@@ -94,7 +94,7 @@ export const darkPalette: Palette = {
   backdropIcon: "car-sports",
 };
 
-export type ThemeId = "classic" | "ocean" | "sunset" | "violet" | "racing";
+export type ThemeId = "classic" | "ocean" | "sunset" | "violet" | "racing" | "nowruz" | "yalda" | "winter" | "autumn" | "summer";
 
 export interface ThemeDef {
   id: ThemeId;
@@ -194,6 +194,42 @@ export const THEMES: ThemeDef[] = [
   },
 ];
 
+const mixHex = (a: string, b: string, t: number) => {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return "#" + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, "0")).join("");
+};
+
+/** تم فصلی/مناسبتی از چند رنگ کلیدی ساخته می‌شود (پرو یا بستهٔ تم). */
+function seasonalTheme(id: ThemeId, name: string, caption: string, main: string, tint: string, ink: string): ThemeDef {
+  const W = "#FFFFFF";
+  return {
+    id, name, caption, pro: true, swatch: main,
+    light: {
+      petrol: main, petrolSoft: mixHex(main, W, 0.15), accent: mixHex(main, "#000000", 0.12), mint: mixHex(tint, W, 0.3),
+      paper: mixHex(tint, W, 0.72), surface: mixHex(tint, W, 0.93), surfaceAlt: mixHex(tint, W, 0.85), inputBg: mixHex(tint, W, 0.96),
+      ink, muted: mixHex(ink, W, 0.35), faint: mixHex(ink, W, 0.5), line: mixHex(tint, W, 0.5), track: mixHex(tint, W, 0.6),
+      handle: mixHex(tint, "#808080", 0.3), greenSoft: mixHex(tint, W, 0.7), infoBg: mixHex(tint, W, 0.78), infoBorder: mixHex(tint, W, 0.45),
+      chart: mixHex(main, W, 0.1), colorful: true, backdrop: "rgba(0,0,0,0.06)", backdropIcon: "car-sports",
+    },
+    dark: {
+      petrol: mixHex(main, W, 0.1), petrolSoft: mixHex(main, W, 0.22), accent: mixHex(tint, W, 0.35), mint: mixHex(tint, W, 0.3),
+      paper: mixHex(ink, "#000000", 0.45), surface: mixHex(ink, W, 0.08), surfaceAlt: mixHex(ink, W, 0.04), inputBg: mixHex(ink, "#000000", 0.3),
+      ink: mixHex(tint, W, 0.88), muted: mixHex(tint, "#808080", 0.45), faint: mixHex(tint, "#808080", 0.6), line: mixHex(ink, W, 0.2),
+      track: mixHex(ink, W, 0.14), handle: mixHex(ink, W, 0.32), greenSoft: mixHex(main, "#000000", 0.55), infoBg: mixHex(main, "#000000", 0.62),
+      infoBorder: mixHex(main, "#000000", 0.45), chart: mixHex(main, W, 0.1), colorful: true, backdrop: "rgba(255,255,255,0.05)", backdropIcon: "car-sports",
+    },
+  };
+}
+
+THEMES.push(
+  seasonalTheme("nowruz", "نوروز", "سبز بهاری و غنچه", "#2E8B57", "#F7C1D6", "#17331F"),
+  seasonalTheme("yalda", "یلدا", "انار و شب بلند", "#A4162E", "#F2B8C0", "#3A0B16"),
+  seasonalTheme("winter", "زمستان", "آبی یخی و برف", "#3B7DBA", "#CFE3F5", "#112A42"),
+  seasonalTheme("autumn", "پاییز", "برگ‌ریزان و کهربایی", "#B5651D", "#F0CFA0", "#3B220C"),
+  seasonalTheme("summer", "تابستان", "آفتابی و دریایی", "#0E9AA7", "#FFE08A", "#0B3A40"),
+);
+
 export function getTheme(id: string | null | undefined): ThemeDef {
   return THEMES.find((theme) => theme.id === id) ?? THEMES[0];
 }
@@ -203,7 +239,7 @@ export function buildPalette(themeId: ThemeId, scheme: "light" | "dark"): Palett
   return { ...(scheme === "dark" ? darkPalette : lightPalette), ...(scheme === "dark" ? theme.dark : theme.light) };
 }
 
-/** تم پرو فقط برای کاربر پرو اعمال می‌شود؛ در غیر این صورت به تم پیش‌فرض برمی‌گردد. */
+/** تم پولی فقط برای دارندهٔ پرو یا بستهٔ تم اعمال می‌شود؛ در غیر این صورت به تم پیش‌فرض برمی‌گردد. */
 export function resolveThemeId(selected: ThemeId, isPro: boolean): ThemeId {
   return getTheme(selected).pro && !isPro ? "classic" : selected;
 }

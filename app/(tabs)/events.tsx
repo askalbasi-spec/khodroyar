@@ -1,3 +1,6 @@
+import { UpgradeSheet } from "@/components/khodroyar/paywall";
+import { FREE_LIMITS, canAddWithin, countPhotos } from "@/lib/khodroyar/entitlement";
+import { usePro } from "@/lib/khodroyar/pro";
 import { Image } from "expo-image";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -37,6 +40,8 @@ export default function EventsScreen() {
   const { data, preferences, addEvent, updateEvent, deleteEvent, addEntry } = useGarageStore();
   const events = data.events ?? [];
   const today = localDateToIso();
+  const { isPro } = usePro();
+  const [photoLimit, setPhotoLimit] = useState(false);
   const [segment, setSegment] = useState<"events" | "plans">("events");
   const [vehicleFilter, setVehicleFilter] = useState("all");
   const [kindFilter, setKindFilter] = useState<EventKind | "all">("all");
@@ -87,6 +92,7 @@ export default function EventsScreen() {
     setFormOpen(false);
   };
   const attachPhoto = async () => {
+    if (!form.photoUri && !canAddWithin(FREE_LIMITS.photos, countPhotos(data), isPro)) { setPhotoLimit(true); return; }
     try {
       const uri = await pickEventPhoto(form.photoUri && form.photoUri !== editing?.photoUri ? form.photoUri : undefined);
       if (uri) setForm((current) => ({ ...current, photoUri: uri }));
@@ -154,6 +160,7 @@ export default function EventsScreen() {
 
   return (
     <ScreenShell scene="events">
+      <UpgradeSheet visible={photoLimit} message="نسخهٔ رایگان تا ۵ عکس (فاکتور و رویداد) را نگه می‌دارد. با پرو نامحدود است." onClose={() => setPhotoLimit(false)} />
       <PageHeader eyebrow="تصادف، خرابی، جریمه و ..." title="رویدادها" subtitle={segment === "events" ? "هر اتفاقی که برای خودرو می‌افتد را ثبت و پیگیری کنید." : "همهٔ برنامه‌های پیگیری رویدادها، یک‌جا."}
         trailing={<AppButton label="رویداد تازه" icon="plus" compact onPress={openNew} />} />
 

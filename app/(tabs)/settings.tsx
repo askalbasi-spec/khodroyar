@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/components/khodroyar/auth";
-import { PaywallSheet } from "@/components/khodroyar/paywall";
 import { Text } from "@/components/khodroyar/text";
 import { AppButton, AppIcon, Card, ChoiceChip, ChipRow, ConfirmSheet, Notice, PageHeader, ScreenShell, SectionHeading, Sheet, TextField, usePalette, type KhodroyarIconName } from "@/components/khodroyar/ui";
 import { useAppearance, type AppearanceMode } from "@/lib/khodroyar/appearance";
@@ -31,9 +30,9 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { mode, setMode, themeId, activeThemeId, setThemeId } = useAppearance();
   const { profile, resetProfile } = useProfile();
-  const { isPro } = usePro();
+  const { isPro, themesUnlocked } = usePro();
   const { data, preferences, setNotificationsEnabled, updatePreferences, replaceData } = useGarageStore();
-  const [paywall, setPaywall] = useState(false);
+  const openStore = () => router.push("/store" as Href);
   const [busy, setBusy] = useState<Busy>("");
   const [notice, setNotice] = useState("");
   const [passMode, setPassMode] = useState<PassphraseMode>(null);
@@ -41,7 +40,7 @@ export default function SettingsScreen() {
   const [passError, setPassError] = useState("");
   const [pendingRestore, setPendingRestore] = useState<ReturnType<typeof restoreBackup> | null>(null);
 
-  const gated = (action: () => void) => () => { if (isPro) action(); else setPaywall(true); };
+  const gated = (action: () => void) => () => { if (isPro) action(); else openStore(); };
   const hasRealData = data.vehicles.some((v) => !v.sample);
 
   const runShare = async (kind: Busy, action: () => Promise<void>) => {
@@ -126,11 +125,11 @@ export default function SettingsScreen() {
         <View style={styles.proHead}>
           <AppIcon name={isPro ? "star-circle" : "star-circle-outline"} size={26} color={palette.amber} />
           <View style={styles.rowText}>
-            <Text style={[styles.rowTitle, { color: palette.ink }]}>{isPro ? "اشتراک پرو فعال است" : "خودرویار پرو"}</Text>
-            <Text style={[styles.rowSub, { color: palette.muted }]}>{isPro ? "تبلیغات حذف شده و همهٔ امکانات باز است." : "حذف تبلیغات، پشتیبان رمزنگاری‌شده، خروجی و کیف اسناد"}</Text>
+            <Text style={[styles.rowTitle, { color: palette.ink }]}>{isPro ? "اشتراک پرو فعال است" : "فروشگاه خودرویار"}</Text>
+            <Text style={[styles.rowSub, { color: palette.muted }]}>{isPro ? "تبلیغات حذف شده و همهٔ امکانات باز است." : "پرو، حذف تبلیغات، بستهٔ تم و پس‌زمینه‌ها"}</Text>
           </View>
         </View>
-        <AppButton label={isPro ? "مدیریت اشتراک" : "مشاهدهٔ طرح‌ها"} tone={isPro ? "soft" : "primary"} icon="star-outline" onPress={() => setPaywall(true)} />
+        <AppButton label={isPro ? "مدیریت اشتراک و خریدها" : "ورود به فروشگاه"} tone={isPro ? "soft" : "primary"} icon="storefront-outline" onPress={openStore} />
       </Card>
 
       {notice ? <Notice text={notice} /> : null}
@@ -140,21 +139,21 @@ export default function SettingsScreen() {
         <View style={styles.themeGrid}>
           {THEMES.map((theme) => {
             const selected = themeId === theme.id;
-            const locked = theme.pro && !isPro;
+            const locked = theme.pro && !themesUnlocked;
             return (
               <Pressable key={theme.id} accessibilityRole="button" accessibilityLabel={`تم ${theme.name}`} accessibilityState={{ selected }}
-                onPress={() => { if (locked) setPaywall(true); else setThemeId(theme.id); }}
+                onPress={() => { if (locked) openStore(); else setThemeId(theme.id); }}
                 style={[styles.themeTile, { borderColor: selected ? palette.accent : palette.line, backgroundColor: palette.surfaceAlt }]}>
                 <View style={[styles.swatch, { backgroundColor: theme.swatch }]}>
                   <AppIcon name={locked ? "lock" : selected ? "check" : theme.pro ? "car-sports" : "palette-outline"} size={20} color="#FFFFFF" />
                 </View>
                 <Text style={[styles.rowTitle, { color: palette.ink, fontSize: 12 }]}>{theme.name}</Text>
-                <Text style={[styles.rowSub, { color: palette.muted, fontSize: 10, lineHeight: 15 }]} numberOfLines={2}>{theme.pro ? "پرو · " : ""}{theme.caption}</Text>
+                <Text style={[styles.rowSub, { color: palette.muted, fontSize: 10, lineHeight: 15 }]} numberOfLines={2}>{theme.pro ? "پولی · " : ""}{theme.caption}</Text>
               </Pressable>
             );
           })}
         </View>
-        {themeId !== activeThemeId ? <Text style={[styles.rowSub, { color: palette.muted }]}>تم پرو انتخاب‌شده تا فعال‌شدن اشتراک اعمال نمی‌شود.</Text> : null}
+        {themeId !== activeThemeId ? <Text style={[styles.rowSub, { color: palette.muted }]}>تم پولی انتخاب‌شده تا فعال‌شدن پرو یا بستهٔ تم اعمال نمی‌شود.</Text> : null}
         <Text style={[styles.rowTitle, { color: palette.ink, marginTop: 4 }]}>حالت روشنایی</Text>
         <ChipRow>
           {MODES.map((item) => (
@@ -208,7 +207,7 @@ export default function SettingsScreen() {
         {MONETIZATION.supportEmail ? <AppButton label="تماس با پشتیبانی" tone="outline" onPress={() => void Linking.openURL(`mailto:${MONETIZATION.supportEmail}`)} /> : null}
       </Card>
 
-      <PaywallSheet visible={paywall} onClose={() => setPaywall(false)} />
+      
 
       <Sheet visible={passMode !== null} title={passMode === "backup" ? "گذرواژهٔ پشتیبان" : "بازیابی از پشتیبان"}
         subtitle={passMode === "backup" ? "این گذرواژه قابل بازیابی نیست؛ آن را فراموش نکنید." : "گذرواژهٔ هنگام ساخت پشتیبان را وارد کنید."} onClose={() => setPassMode(null)}>

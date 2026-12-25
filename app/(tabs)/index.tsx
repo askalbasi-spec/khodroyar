@@ -1,3 +1,5 @@
+import { ProLockCard } from "@/components/khodroyar/paywall";
+import { usePro } from "@/lib/khodroyar/pro";
 import { useRouter } from "expo-router";
 import { useState, useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -22,6 +24,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const { data, hasSampleData, clearSampleData, updateVehicle } = useGarageStore();
   const { profile } = useProfile();
+  const { isPro } = usePro();
   const [selectedId, setSelectedId] = useState<string>("all");
   const [confirmSamples, setConfirmSamples] = useState(false);
   const [mileageSheetVisible, setMileageSheetVisible] = useState(false);
@@ -172,9 +175,9 @@ export default function HomeScreen() {
         </Card>
       </Pressable>
 
-      <VehicleCostReport vehicleId={selected?.id} />
+      {isPro ? <VehicleCostReport vehicleId={selected?.id} /> : <ProLockCard title="گزارش هزینه هر کیلومتر" message="هزینه کل و هزینه هر کیلومتر برای هر خودرو در پرو باز می‌شود." />}
 
-      <ExpenseAnalytics entries={scopedEntries} vehicles={scopedVehicles} referenceDate={today} />
+      {isPro ? <ExpenseAnalytics entries={scopedEntries} vehicles={scopedVehicles} referenceDate={today} /> : <ProLockCard title="تحلیل و نمودار هزینه‌ها" message="نمودارهای کامل مصرف و هزینه در پرو باز می‌شود." />}
 
       <View style={styles.sectionBlock}>
         <SectionHeading title="نزدیک‌ترین موعد" actionLabel="همهٔ یادآورها" onAction={() => open("/reminders")} />

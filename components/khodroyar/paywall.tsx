@@ -1,3 +1,4 @@
+import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -57,8 +58,40 @@ export function PaywallSheet({ visible, onClose }: { visible: boolean; onClose: 
 }
 
 const styles = StyleSheet.create({
+  lock: { flexDirection: "row-reverse", alignItems: "center", gap: 10, padding: 14, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth },
+  lockTitle: { fontSize: 14, fontWeight: "700", textAlign: "right", writingDirection: "rtl" },
+  lockMsg: { fontSize: 12, marginTop: 2, textAlign: "right", writingDirection: "rtl" },
   row: { flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingVertical: 5 },
   benefit: { fontSize: 14, fontWeight: "600", textAlign: "right", writingDirection: "rtl", flex: 1 },
   buttons: { gap: 10, marginTop: 10 },
   legal: { fontSize: 11, lineHeight: 18, marginTop: 12, textAlign: "right", writingDirection: "rtl" },
 });
+
+/** پیام «به سقف نسخهٔ رایگان رسیدید» با دکمهٔ رفتن به فروشگاه. */
+export function UpgradeSheet({ visible, message, onClose }: { visible: boolean; message: string; onClose: () => void }) {
+  const router = useRouter();
+  return (
+    <Sheet visible={visible} title="امکان ویژهٔ پرو" subtitle={message} onClose={onClose}>
+      <View style={styles.buttons}>
+        <AppButton label="مشاهدهٔ فروشگاه" icon="storefront-outline" onPress={() => { onClose(); router.push("/store" as Href); }} />
+        <AppButton label="فعلاً نه" tone="outline" onPress={onClose} />
+      </View>
+    </Sheet>
+  );
+}
+
+/** جای محتوای قفل‌شده برای کاربر رایگان. */
+export function ProLockCard({ title, message }: { title: string; message: string }) {
+  const palette = usePalette();
+  const router = useRouter();
+  return (
+    <View style={[styles.lock, { borderColor: palette.line, backgroundColor: palette.surface }]}>
+      <AppIcon name="lock-outline" size={22} color={palette.accent} />
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.lockTitle, { color: palette.ink }]}>{title}</Text>
+        <Text style={[styles.lockMsg, { color: palette.muted }]}>{message}</Text>
+      </View>
+      <AppButton label="باز کردن" compact tone="soft" onPress={() => router.push("/store" as Href)} />
+    </View>
+  );
+}

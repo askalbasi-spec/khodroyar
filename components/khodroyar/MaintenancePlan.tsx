@@ -9,6 +9,7 @@ import { buildNextPmReminder, computePmDue, getReminderState, getDailyKmRate, ge
 import { cancelLocalReminder, scheduleDateReminder } from "@/lib/khodroyar/notifications";
 import type { Palette } from "@/lib/khodroyar/palette";
 import { useGarageStore } from "@/lib/khodroyar/store";
+import { usePro } from "@/lib/khodroyar/pro";
 import type { VehicleReminder } from "@/lib/khodroyar/types";
 
 const STARTER_PACK = ["engine-oil", "air-filter", "brake-pads", "timing-belt", "tires", "battery"];
@@ -35,6 +36,7 @@ function intervalText(item: { intervalKm?: number; intervalMonths?: number }): s
 }
 
 export function MaintenancePlan() {
+  const { isPro } = usePro();
   const palette = usePalette();
   const styles = useMemo(() => createStyles(palette), [palette]);
   const { data, addReminder, updateReminder, deleteReminder, addEntry, updateVehicle, preferences } = useGarageStore();
@@ -224,7 +226,7 @@ export function MaintenancePlan() {
             const state = getReminderState(item, vehicle);
             const progress = getServiceProgress(item, vehicle);
             const template = getServiceTemplate(item.templateId);
-            const predicted = predictDueDateByUsage(item, vehicle, kmPerDay);
+            const predicted = isPro ? predictDueDateByUsage(item, vehicle, kmPerDay) : null;
             const tone = state === "overdue" ? "overdue" : state === "soon" ? "soon" : "neutral";
             return (
               <Card key={item.id} style={styles.itemCard}>

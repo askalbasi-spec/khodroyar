@@ -22,11 +22,11 @@ const TABS: { name: string; title: string; icon: TabIcon }[] = [
 export default function TabLayout() {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
-  const { isPro } = usePro();
+  const { adsFree } = usePro();
   const bottomPadding = Platform.OS === "web" ? 10 : Math.max(insets.bottom, 8);
   const tabHeight = 58 + bottomPadding;
   // بنر بالای تب‌بار نشان داده می‌شود؛ فاصله بر حسب پیکسل فیزیکی است.
-  useBottomBanner(!isPro, Math.round(tabHeight * PixelRatio.get()));
+  useBottomBanner(!adsFree, Math.round(tabHeight * PixelRatio.get()));
 
   return (
     <View style={{ flex: 1 }}>
@@ -71,7 +71,7 @@ export default function TabLayout() {
         />
       ))}
     </Tabs>
-    {!isPro ? <AdiveryBannerBar bottom={tabHeight} /> : null}
+    {!adsFree ? <AdiveryBannerBar bottom={tabHeight} /> : null}
     </View>
   );
 }

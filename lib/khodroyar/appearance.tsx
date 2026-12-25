@@ -28,7 +28,7 @@ const AppearanceContext = createContext<AppearanceValue>({
 
 export function AppearanceProvider({ children }: { children: React.ReactNode }) {
   const system = useColorScheme();
-  const { isPro } = usePro();
+  const { themesUnlocked } = usePro();
   const [mode, setModeState] = useState<AppearanceMode>("system");
   const [themeId, setThemeState] = useState<ThemeId>("classic");
 
@@ -52,9 +52,9 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
 
   const value = useMemo<AppearanceValue>(() => {
     const scheme = mode === "system" ? (system === "dark" ? "dark" : "light") : mode;
-    const activeThemeId = resolveThemeId(themeId, isPro);
+    const activeThemeId = resolveThemeId(themeId, themesUnlocked);
     return { palette: buildPalette(activeThemeId, scheme), scheme, mode, setMode, themeId, activeThemeId, setThemeId };
-  }, [mode, system, setMode, themeId, isPro, setThemeId]);
+  }, [mode, system, setMode, themeId, themesUnlocked, setThemeId]);
 
   return <AppearanceContext.Provider value={value}>{children}</AppearanceContext.Provider>;
 }

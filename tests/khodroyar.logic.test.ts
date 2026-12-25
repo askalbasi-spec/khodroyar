@@ -202,3 +202,34 @@ describe("events and plans", () => {
     expect(migrateLocalGarageData({ schemaVersion: 3, vehicles: [], entries: [], reminders: [] })?.events).toEqual([]);
   });
 });
+
+import { FREE_LIMITS, canAddWithin, computeUnlocks, countPhotos } from "../lib/khodroyar/entitlement";
+
+describe("store entitlements", () => {
+  const skus = { noAds: "remove_ads", themePack: "theme_pack", lifetime: "pro_lifetime" };
+  const now = Date.parse("2026-12-26T10:00:00Z");
+  const fresh = new Date(now - 60_000).toISOString();
+  it("limits for free users", () => {
+    expect(canAddWithin(FREE_LIMITS.vehicles, 1, false)).toBe(false);
+    expect(canAddWithin(FREE_LIMITS.vehicles, 5, true)).toBe(true);
+    expect(canAddWithin(FREE_LIMITS.documents, 4, false)).toBe(true);
+  });
+  it("one-time purchases unlock only their part", () => {
+    const noAds = computeUnlocks({ active: false, owned: ["remove_ads"], verifiedAt: fresh }, skus, now);
+    expect(noAds).toEqual({ pro: false, adsFree: true, themes: false });
+    const themes = computeUnlocks({ active: false, owned: ["theme_pack"], verifiedAt: fresh }, skus, now);
+    expect(themes).toEqual({ pro: false, adsFree: false, themes: true });
+  });
+  it("lifetime and subscription unlock everything", () => {
+    expect(computeUnlocks({ active: false, owned: ["pro_lifetime"], verifiedAt: fresh }, skus, now)).toEqual({ pro: true, adsFree: true, themes: true });
+    expect(computeUnlocks({ active: true, owned: [], verifiedAt: fresh }, skus, now).pro).toBe(true);
+  });
+  it("expires after offline grace and with no cache", () => {
+    const old = new Date(now - 30 * 86_400_000).toISOString();
+    expect(computeUnlocks({ active: false, owned: ["pro_lifetime"], verifiedAt: old }, skus, now).pro).toBe(false);
+    expect(computeUnlocks(null, skus, now)).toEqual({ pro: false, adsFree: false, themes: false });
+  });
+  it("counts photos", () => {
+    expect(countPhotos({ entries: [{ receiptUri: "a" }, {}], events: [{ photoUri: "b" }, {}] })).toBe(2);
+  });
+});

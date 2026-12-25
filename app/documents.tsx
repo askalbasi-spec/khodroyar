@@ -2,7 +2,8 @@ import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { PaywallSheet } from "@/components/khodroyar/paywall";
+import { UpgradeSheet } from "@/components/khodroyar/paywall";
+import { FREE_LIMITS, canAddWithin } from "@/lib/khodroyar/entitlement";
 import { Text } from "@/components/khodroyar/text";
 import { AppButton, AppIcon, Card, ChoiceChip, ChipRow, ConfirmSheet, EmptyState, IconButton, Notice, PageHeader, ScreenShell, Sheet, StatusBadge, TextField, usePalette } from "@/components/khodroyar/ui";
 import { daysUntil } from "@/lib/khodroyar/logic";
@@ -37,7 +38,7 @@ export default function DocumentsScreen() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [deleting, setDeleting] = useState<VehicleDocument | null>(null);
-  const [paywall, setPaywall] = useState(false);
+  const [limitOpen, setLimitOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const names = useMemo(() => new Map(data.vehicles.map((v) => [v.id, v.name])), [data.vehicles]);
@@ -89,23 +90,13 @@ export default function DocumentsScreen() {
     try { await openDocument(doc.localUri, doc.mimeType); } catch (e) { setNotice(e instanceof Error ? e.message : "باز کردن سند ممکن نشد."); }
   };
 
-  if (!isPro) {
-    return (
-      <ScreenShell scene="cars">
-        <PageHeader eyebrow="خودرویار پرو" title="کیف اسناد" trailing={<IconButton icon="arrow-right" label="بازگشت" onPress={() => router.back()} />} />
-        <EmptyState icon="folder-lock-outline" title="کیف اسناد ویژهٔ پرو است" message="عکس یا PDF بیمه، کارت و معاینهٔ فنی را کنار خودرو نگه دارید و برای تاریخ انقضا یادآور بگیرید."
-          action={<AppButton label="مشاهدهٔ طرح‌ها" onPress={() => setPaywall(true)} />} />
-        <PaywallSheet visible={paywall} onClose={() => setPaywall(false)} />
-      </ScreenShell>
-    );
-  }
-
   return (
     <ScreenShell scene="cars">
-      <PageHeader eyebrow="خودرویار پرو" title="کیف اسناد" subtitle="فایل‌ها فقط روی همین دستگاه می‌مانند"
+      <UpgradeSheet visible={limitOpen} message="نسخهٔ رایگان تا ۵ سند را نگه می‌دارد. با پرو کیف اسناد نامحدود است." onClose={() => setLimitOpen(false)} />
+      <PageHeader eyebrow="کیف اسناد" title="کیف اسناد" subtitle="فایل‌ها فقط روی همین دستگاه می‌مانند"
         trailing={<IconButton icon="arrow-right" label="بازگشت" onPress={() => router.back()} />} />
       {notice ? <Notice text={notice} tone="success" /> : null}
-      <AppButton label="افزودن سند" icon="plus" onPress={() => { setError(""); setSheet(true); }} />
+      <AppButton label="افزودن سند" icon="plus" onPress={() => { if (!canAddWithin(FREE_LIMITS.documents, documents.length, isPro)) { setLimitOpen(true); return; } setError(""); setSheet(true); }} />
       {documents.length === 0 ? (
         <EmptyState icon="file-document-outline" title="هنوز سندی ندارید" message="بیمه‌نامه یا کارت خودرو را اضافه کنید." />
       ) : documents.map((doc) => {

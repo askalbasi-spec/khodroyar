@@ -1,3 +1,5 @@
+import { UpgradeSheet } from "@/components/khodroyar/paywall";
+import { FREE_LIMITS, canAddWithin, countPhotos } from "@/lib/khodroyar/entitlement";
 import { useEffect, useMemo, useState } from "react";
 import { Image } from "expo-image";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -55,7 +57,7 @@ export default function RecordsScreen() {
   const router = useRouter();
   const { quick, vehicle: quickVehicle } = useLocalSearchParams<{ quick?: string; vehicle?: string }>();
   const { data, addEntry, deleteEntry } = useGarageStore();
-  const { isPro } = usePro();
+  const { adsFree, isPro } = usePro();
   const [filter, setFilter] = useState<Filter>("all");
   const [vehicleFilter, setVehicleFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -98,8 +100,10 @@ export default function RecordsScreen() {
     return () => clearTimeout(timeout);
   }, [data.vehicles, quick, quickVehicle, router]);
 
+  const [photoLimit, setPhotoLimit] = useState(false);
   const [viewReceipt, setViewReceipt] = useState<string | null>(null);
   const attachReceipt = async () => {
+    if (!form.receiptUri && !canAddWithin(FREE_LIMITS.photos, countPhotos(data), isPro)) { setPhotoLimit(true); return; }
     try {
       const uri = await pickReceiptPhoto(form.receiptUri || undefined);
       if (uri) setForm((current) => ({ ...current, receiptUri: uri }));
@@ -155,7 +159,7 @@ export default function RecordsScreen() {
       note: form.note.trim() || undefined,
       receiptUri: form.receiptUri || undefined,
     });
-    noteUserActionForAds(isPro);
+    noteUserActionForAds(adsFree);
     setSheetVisible(false);
     setForm((current) => ({ ...current, receiptUri: "" }));
   };
@@ -169,6 +173,7 @@ export default function RecordsScreen() {
 
   return (
     <ScreenShell scene="records">
+      <UpgradeSheet visible={photoLimit} message="نسخهٔ رایگان تا ۵ عکس (فاکتور و رویداد) را نگه می‌دارد. با پرو نامحدود است." onClose={() => setPhotoLimit(false)} />
       <PageHeader
         eyebrow="دفتر هزینه و نگهداری"
         title="سوابق"

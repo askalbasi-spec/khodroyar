@@ -4,7 +4,7 @@ import { Platform } from "react-native";
 
 import { BazaarBilling } from "../../modules/bazaar-billing/src";
 import { MONETIZATION } from "./monetization-config";
-import { isEntitlementValid, parseCachedEntitlement, pickActiveSubscription } from "./entitlement";
+import { computeUnlocks, parseCachedEntitlement, pickActiveSubscription } from "./entitlement";
 import type { CachedEntitlement } from "./entitlement";
 
 const KEY = "khodroyar.pro.v1";
@@ -13,16 +13,24 @@ export type BillingStatus = "idle" | "checking" | "purchasing" | "unavailable";
 export type BillingResult = { ok: true } | { ok: false; message: string };
 
 type ProContextValue = {
+  /** اشتراک فعال یا خرید کلی */
   isPro: boolean;
+  /** بدون تبلیغ (پرو یا خرید «حذف تبلیغات») */
+  adsFree: boolean;
+  /** تم‌ها و پس‌زمینه‌ها (پرو یا خرید «بستهٔ تم») */
+  themesUnlocked: boolean;
   status: BillingStatus;
   /** آیا خرید در این نسخه ممکن است (اندروید + ماژول بازار + کلید RSA). */
   billingAvailable: boolean;
   subscribe: (plan: "monthly" | "yearly") => Promise<BillingResult>;
   restore: () => Promise<BillingResult>;
+  /** خرید یک‌باره: "noAds" | "themePack" | "lifetime" */
+  buy: (item: "noAds" | "themePack" | "lifetime") => Promise<BillingResult>;
 };
 
 const ProContext = createContext<ProContextValue | null>(null);
 const skus = () => [MONETIZATION.skuMonthly, MONETIZATION.skuYearly];
+const oneTimeSkus = () => [MONETIZATION.skuNoAds, MONETIZATION.skuThemePack, MONETIZATION.skuLifetime];
 
 function errorMessage(error: unknown): string {
   const code = (error as { code?: string } | null)?.code;
@@ -56,7 +64,9 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
       await ensureConnected();
       const list = await BazaarBilling!.getActiveSubscriptions();
       const active = pickActiveSubscription(list, skus());
-      await writeCache({ active: !!active, productId: active?.productId, verifiedAt: new Date().toISOString() });
+      const bought = await BazaarBilling!.getPurchasedProducts();
+      const owned = bought.filter((item) => item.purchaseState === "PURCHASED" && oneTimeSkus().includes(item.productId)).map((item) => item.productId);
+      await writeCache({ active: !!active, productId: active?.productId, owned, verifiedAt: new Date().toISOString() });
       return { ok: true };
     } catch (error) {
       connected.current = false;
@@ -88,7 +98,7 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
       const sku = plan === "monthly" ? MONETIZATION.skuMonthly : MONETIZATION.skuYearly;
       const purchase = await BazaarBilling!.subscribe(sku, "khodroyar-pro");
       if (purchase.purchaseState !== "PURCHASED") return { ok: false, message: "پرداخت تأیید نشد." };
-      await writeCache({ active: true, productId: purchase.productId, verifiedAt: new Date().toISOString() });
+      await writeCache({ active: true, productId: purchase.productId, owned: cache?.owned ?? [], verifiedAt: new Date().toISOString() });
       return { ok: true };
     } catch (error) {
       connected.current = false;
@@ -96,7 +106,31 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setStatus("idle");
     }
-  }, [billingAvailable, ensureConnected, writeCache]);
+  }, [billingAvailable, cache, ensureConnected, writeCache]);
+
+  const buy = useCallback(async (item: "noAds" | "themePack" | "lifetime"): Promise<BillingResult> => {
+    if (!billingAvailable) return { ok: false, message: "پرداخت فقط در نسخهٔ نصب‌شده از کافه‌بازار در دسترس است." };
+    setStatus("purchasing");
+    try {
+      await ensureConnected();
+      const sku = item === "noAds" ? MONETIZATION.skuNoAds : item === "themePack" ? MONETIZATION.skuThemePack : MONETIZATION.skuLifetime;
+      const purchase = await BazaarBilling!.purchase(sku, "khodroyar-" + item);
+      if (purchase.purchaseState !== "PURCHASED") return { ok: false, message: "پرداخت تأیید نشد." };
+      const prev = cache?.owned ?? [];
+      await writeCache({
+        active: cache?.active ?? false,
+        productId: cache?.productId,
+        owned: Array.from(new Set([...prev, purchase.productId])),
+        verifiedAt: new Date().toISOString(),
+      });
+      return { ok: true };
+    } catch (error) {
+      connected.current = false;
+      return { ok: false, message: errorMessage(error) };
+    } finally {
+      setStatus("idle");
+    }
+  }, [billingAvailable, cache, ensureConnected, writeCache]);
 
   const restore = useCallback(async (): Promise<BillingResult> => {
     if (!billingAvailable) return { ok: false, message: "بازیابی فقط در نسخهٔ بازار ممکن است." };
@@ -106,13 +140,10 @@ export function ProProvider({ children }: { children: React.ReactNode }) {
     return result;
   }, [billingAvailable, verify]);
 
-  const value = useMemo<ProContextValue>(() => ({
-    isPro: isEntitlementValid(cache),
-    status,
-    billingAvailable,
-    subscribe,
-    restore,
-  }), [cache, status, billingAvailable, subscribe, restore]);
+  const value = useMemo<ProContextValue>(() => {
+    const unlocks = computeUnlocks(cache, { noAds: MONETIZATION.skuNoAds, themePack: MONETIZATION.skuThemePack, lifetime: MONETIZATION.skuLifetime });
+    return { isPro: unlocks.pro, adsFree: unlocks.adsFree, themesUnlocked: unlocks.themes, status, billingAvailable, subscribe, restore, buy };
+  }, [cache, status, billingAvailable, subscribe, restore, buy]);
 
   return <ProContext.Provider value={value}>{children}</ProContext.Provider>;
 }
