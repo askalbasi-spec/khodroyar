@@ -92,8 +92,8 @@ export function ScreenShell({ children, scene = "home" }: PropsWithChildren<{ sc
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
       <View pointerEvents="none" style={styles.backdropLayer}>
-        <Image source={SCENES[scene]} style={{ flex: 1 }} contentFit="cover" contentPosition="bottom" transition={0} />
-        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: palette.paper, opacity: dark ? 0.72 : 0.38 }} />
+        <Image source={SCENES[scene]} style={{ flex: 1 }} contentFit="cover" contentPosition="center" transition={0} />
+        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: palette.paper, opacity: dark ? 0.78 : 0.5 }} />
         {palette.colorful ? (
           <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: palette.petrol, opacity: dark ? 0.06 : 0.05 }} />
         ) : null}
