@@ -1,12 +1,12 @@
 import { useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { UpgradeSheet } from "@/components/khodroyar/paywall";
 import { Text } from "@/components/khodroyar/text";
-import { AppButton, Card, ChipRow, ChoiceChip, Notice, PageHeader, ScreenShell, SectionHeading, TextField, usePalette } from "@/components/khodroyar/ui";
+import { AppButton, Card, ChipRow, ChoiceChip, Notice, PageHeader, ScreenShell, SectionHeading, Sheet, TextField, usePalette } from "@/components/khodroyar/ui";
 import { shareReport, type ReportFormat } from "@/lib/khodroyar/files";
-import { formatMoney, parseJalaliDate } from "@/lib/khodroyar/format";
+import { formatJalaliDate, formatMoney, parseJalaliDate } from "@/lib/khodroyar/format";
 import { expenseCategories, serviceCategories } from "@/lib/khodroyar/categories";
 import { EVENT_KINDS } from "@/lib/khodroyar/events";
 import { usePro } from "@/lib/khodroyar/pro";
@@ -34,6 +34,16 @@ export default function ReportsScreen() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState<ReportFormat | null>(null);
   const [paywall, setPaywall] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  // وقتی از «سوابق» با فیلترهای تازه به این تب می‌آیند، فیلترها اعمال شود.
+  useEffect(() => {
+    if (params.vehicle) setVehicleId(params.vehicle);
+    if (params.kind) setKind(params.kind === "expense" || params.kind === "service" ? params.kind : "all");
+    if (params.category) setCategory(params.category);
+    if (params.from !== undefined) setFrom(params.from);
+    if (params.to !== undefined) setTo(params.to);
+  }, [params.vehicle, params.kind, params.category, params.from, params.to]);
 
   const categories = useMemo(() => {
     const entryBase = kind === "expense" ? expenseCategories : kind === "service" ? serviceCategories : [...expenseCategories, ...serviceCategories];
@@ -105,7 +115,23 @@ export default function ReportsScreen() {
           </View>
         ))}
         {entries.length > 5 ? <Text style={[styles.small, { color: palette.muted }]}>و {(entries.length - 5).toLocaleString("fa-IR")} مورد دیگر…</Text> : null}
+        {entries.length === 0 ? <Text style={[styles.small, { color: palette.muted, textAlign: "center" }]}>با این فیلترها موردی پیدا نشد.</Text> : null}
+        <AppButton label="مشاهدهٔ پیش‌نمایش کامل" icon="eye-outline" tone="soft" disabled={entries.length === 0} onPress={() => { if (dateError) setMessage(dateError); else setPreviewOpen(true); }} />
       </Card>
+
+      <Sheet visible={previewOpen} title="پیش‌نمایش کامل گزارش" subtitle={`${entries.length.toLocaleString("fa-IR")} مورد · جمع ${formatMoney(total)}`} onClose={() => setPreviewOpen(false)}>
+        {entries.map((entry) => (
+          <View key={entry.id} style={[styles.previewRow, { borderColor: palette.line }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowText, { color: palette.ink, fontWeight: "700" }]}>{entry.title}</Text>
+              <Text style={[styles.small, { color: palette.muted }]}>
+                {SOURCE_LABEL[entry.source]} · {entry.category} · {data.vehicles.find((v) => v.id === entry.vehicleId)?.name ?? "—"} · {entry.date ? formatJalaliDate(entry.date) : "بدون تاریخ"}
+              </Text>
+            </View>
+            {entry.amount > 0 ? <Text style={[styles.rowAmount, { color: palette.accent }]}>{formatMoney(entry.amount)}</Text> : null}
+          </View>
+        ))}
+      </Sheet>
 
       {message ? <Notice text={message} /> : null}
       <AppButton label={busy === "pdf" ? "در حال ساخت…" : "خروجی PDF"} icon="file-pdf-box" disabled={busy !== null} onPress={() => void run("pdf")} />
@@ -118,6 +144,7 @@ export default function ReportsScreen() {
 }
 
 const styles = StyleSheet.create({
+  previewRow: { flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth },
   top: { flexDirection: "row-reverse", alignItems: "center", gap: 12 },
   title: { fontSize: 22, fontWeight: "800", textAlign: "right", writingDirection: "rtl" },
   label: { fontSize: 13, fontWeight: "700", textAlign: "right", writingDirection: "rtl" },
