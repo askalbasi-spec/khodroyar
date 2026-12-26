@@ -1,3 +1,4 @@
+import Constants from "expo-constants";
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
@@ -201,7 +202,10 @@ export default function SettingsScreen() {
       <SectionHeading title="دربارهٔ خودرویار" />
       <Card>
         <Text style={[styles.rowSub, { color: palette.muted }]}>
-          اطلاعات شما فقط روی همین دستگاه ذخیره می‌شود و بدون اقدام شما به جایی ارسال نمی‌شود. نسخهٔ رایگان شامل تبلیغات تپسل است؛ تبلیغات از اطلاعات خودرو یا مدارک شما استفاده نمی‌کنند.
+          اطلاعات شما فقط روی همین دستگاه ذخیره می‌شود و بدون اقدام شما به جایی ارسال نمی‌شود. نسخهٔ رایگان شامل تبلیغات است؛ تبلیغات از اطلاعات خودرو یا مدارک شما استفاده نمی‌کنند.
+        </Text>
+        <Text style={[styles.rowSub, { color: palette.ink, textAlign: "center", fontWeight: "700" }]}>
+          نسخه {Constants.expoConfig?.version ?? "—"} (شمارهٔ ساخت {Constants.expoConfig?.android?.versionCode ?? "—"})
         </Text>
         {MONETIZATION.privacyUrl ? <AppButton label="سیاست حریم خصوصی" tone="outline" onPress={() => void Linking.openURL(MONETIZATION.privacyUrl)} /> : null}
         {MONETIZATION.supportEmail ? <AppButton label="تماس با پشتیبانی" tone="outline" onPress={() => void Linking.openURL(`mailto:${MONETIZATION.supportEmail}`)} /> : null}
