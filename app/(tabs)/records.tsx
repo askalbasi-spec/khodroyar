@@ -15,7 +15,7 @@ import { useGarageStore } from "@/lib/khodroyar/store";
 import { usePro } from "@/lib/khodroyar/pro";
 import { expenseCategories, serviceCategories } from "@/lib/khodroyar/categories";
 import { filterEntries } from "@/lib/khodroyar/report";
-import { pickReceiptPhoto, removeDocumentFile } from "@/lib/khodroyar/files";
+import { captureReceiptPhoto, pickReceiptPhoto, removeDocumentFile } from "@/lib/khodroyar/files";
 import { noteUserActionForAds } from "@/lib/khodroyar/ads";
 import type { EntryKind, VehicleEntry } from "@/lib/khodroyar/types";
 
@@ -56,7 +56,7 @@ export default function RecordsScreen() {
   const styles = useStyles();
   const router = useRouter();
   const { quick, vehicle: quickVehicle } = useLocalSearchParams<{ quick?: string; vehicle?: string }>();
-  const { data, addEntry, deleteEntry } = useGarageStore();
+  const { data, addEntry, updateEntry, deleteEntry } = useGarageStore();
   const { adsFree, isPro } = usePro();
   const [filter, setFilter] = useState<Filter>("all");
   const [vehicleFilter, setVehicleFilter] = useState("all");
@@ -70,6 +70,7 @@ export default function RecordsScreen() {
   const [form, setForm] = useState<RecordForm>(() => blankForm(data.vehicles[0]?.id, String(data.vehicles[0]?.currentKm ?? "")));
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState<VehicleEntry | null>(null);
+  const [editing, setEditing] = useState<VehicleEntry | null>(null);
   const parsedFuelLiters = parseDecimalInput(form.fuelLiters);
   const parsedAmount = parseIntegerInput(form.amount);
 
@@ -84,7 +85,7 @@ export default function RecordsScreen() {
   const activeFilters = (filter !== "all" ? 1 : 0) + (vehicleFilter !== "all" ? 1 : 0) + (categoryFilter !== "all" ? 1 : 0) + (fromIso ? 1 : 0) + (toIso ? 1 : 0) + (searchText.trim() ? 1 : 0);
   const filteredTotal = sumEntries(visibleEntries);
   const clearFilters = () => { setFilter("all"); setVehicleFilter("all"); setCategoryFilter("all"); setFromDate(""); setToDate(""); setSearchText(""); };
-  const openReport = () => router.push({ pathname: "/report", params: { vehicle: vehicleFilter, kind: filter, category: categoryFilter, from: fromDate, to: toDate } } as never);
+  const openReport = () => router.push({ pathname: "/reports", params: { vehicle: vehicleFilter, kind: filter, category: categoryFilter, from: fromDate, to: toDate } } as never);
   const thisMonth = sumPersianMonthEntries(data.entries);
   const totalSpend = sumEntries(data.entries);
 
@@ -102,22 +103,46 @@ export default function RecordsScreen() {
 
   const [photoLimit, setPhotoLimit] = useState(false);
   const [viewReceipt, setViewReceipt] = useState<string | null>(null);
-  const attachReceipt = async () => {
+  const attachReceipt = async (source: "camera" | "gallery") => {
     if (!form.receiptUri && !canAddWithin(FREE_LIMITS.photos, countPhotos(data), isPro)) { setPhotoLimit(true); return; }
     try {
-      const uri = await pickReceiptPhoto(form.receiptUri || undefined);
+      // عکس اصلیِ سابقه در حال ویرایش تا زمان ذخیره پاک نمی‌شود.
+      const previous = form.receiptUri && form.receiptUri !== editing?.receiptUri ? form.receiptUri : undefined;
+      const uri = await (source === "camera" ? captureReceiptPhoto(previous) : pickReceiptPhoto(previous));
       if (uri) setForm((current) => ({ ...current, receiptUri: uri }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "انتخاب تصویر انجام نشد.");
     }
   };
   const closeSheet = () => {
-    if (form.receiptUri) removeDocumentFile(form.receiptUri);
+    // عکسی که در همین ویرایش اضافه شده و ذخیره نشده پاک می‌شود؛ عکس قبلی سابقه دست‌نخورده می‌ماند.
+    if (form.receiptUri && form.receiptUri !== editing?.receiptUri) removeDocumentFile(form.receiptUri);
     setForm((current) => ({ ...current, receiptUri: "" }));
+    setEditing(null);
     setSheetVisible(false);
   };
 
+  const openEdit = (entry: VehicleEntry) => {
+    setEditing(entry);
+    setForm({
+      kind: entry.kind,
+      vehicleId: entry.vehicleId,
+      title: entry.title,
+      category: entry.category,
+      amount: String(entry.amount),
+      date: jalaliInputForDate(entry.date),
+      odometer: String(entry.odometer),
+      fuelLiters: entry.fuelLiters !== undefined ? String(entry.fuelLiters) : "",
+      fuelFull: entry.fuelFull ?? true,
+      note: entry.note ?? "",
+      receiptUri: entry.receiptUri ?? "",
+    });
+    setError("");
+    setSheetVisible(true);
+  };
+
   const openNew = () => {
+    setEditing(null);
     const firstVehicle = data.vehicles[0];
     setForm(blankForm(firstVehicle?.id ?? "", firstVehicle ? String(firstVehicle.currentKm) : ""));
     setError("");
@@ -146,7 +171,7 @@ export default function RecordsScreen() {
     if (odometer === null || odometer < 0) return setError("کیلومتر زمان ثبت را بررسی کنید.");
     if (form.category === "سوخت" && (fuelLiters === null || fuelLiters <= 0)) return setError("مقدار سوخت را به لیتر وارد کنید تا مصرف قابل محاسبه باشد.");
 
-    addEntry({
+    const payload = {
       vehicleId: form.vehicleId,
       kind: form.kind,
       title: form.title.trim(),
@@ -158,8 +183,15 @@ export default function RecordsScreen() {
       fuelFull: form.category === "سوخت" ? form.fuelFull : undefined,
       note: form.note.trim() || undefined,
       receiptUri: form.receiptUri || undefined,
-    });
-    noteUserActionForAds(adsFree);
+    };
+    if (editing) {
+      if (editing.receiptUri && editing.receiptUri !== payload.receiptUri) removeDocumentFile(editing.receiptUri);
+      updateEntry(editing.id, payload);
+    } else {
+      addEntry(payload);
+      noteUserActionForAds(adsFree);
+    }
+    setEditing(null);
     setSheetVisible(false);
     setForm((current) => ({ ...current, receiptUri: "" }));
   };
@@ -261,14 +293,14 @@ export default function RecordsScreen() {
                   <Text style={[styles.tCell, styles.tHead, { flex: 1.2, textAlign: "left" }]}>مبلغ</Text>
                 </View>
                 {visibleEntries.map((entry) => (
-                  <Pressable key={entry.id} accessibilityRole="button" onLongPress={() => setDeleting(entry)} style={styles.tRow}>
+                  <Pressable key={entry.id} accessibilityRole="button" onPress={() => openEdit(entry)} onLongPress={() => setDeleting(entry)} style={styles.tRow}>
                     <Text style={[styles.tCell, { flex: 1.1 }]}>{formatJalaliDate(entry.date)}</Text>
                     <Text style={[styles.tCell, { flex: 1.6 }]} numberOfLines={1}>{entry.title}</Text>
                     <Text style={[styles.tCell, { flex: 1.2 }]} numberOfLines={1}>{data.vehicles.find((v) => v.id === entry.vehicleId)?.name ?? "—"}</Text>
                     <Text style={[styles.tCell, { flex: 1.2, textAlign: "left" }]}>{formatMoney(entry.amount)}</Text>
                   </Pressable>
                 ))}
-                <Text style={styles.note}>برای حذف، روی سطر نگه دارید.</Text>
+                <Text style={styles.note}>برای ویرایش روی سطر بزنید و برای حذف نگه دارید.</Text>
               </Card>
             ) : visibleEntries.map((entry) => {
               const vehicle = data.vehicles.find((item) => item.id === entry.vehicleId);
@@ -280,6 +312,7 @@ export default function RecordsScreen() {
                       <Text style={styles.entryTitle} numberOfLines={1}>{entry.title}</Text>
                       <Text style={styles.entryMeta}>{entry.category}</Text>
                     </View>
+                    <IconButton icon="pencil-outline" label="ویرایش سابقه" onPress={() => openEdit(entry)} />
                     <IconButton icon="delete-outline" label="حذف سابقه" tone="danger" onPress={() => setDeleting(entry)} />
                   </View>
                   <View style={styles.entryMetaRow}>
@@ -319,7 +352,7 @@ export default function RecordsScreen() {
         {viewReceipt ? <Image source={{ uri: viewReceipt }} style={{ width: "100%", height: 420, borderRadius: 14 }} contentFit="contain" accessibilityLabel="عکس فاکتور" /> : null}
       </Sheet>
 
-      <Sheet visible={sheetVisible} title="ثبت هزینه یا سرویس" subtitle="مورد به‌صورت آفلاین روی همین دستگاه ذخیره می‌شود." onClose={closeSheet}>
+      <Sheet visible={sheetVisible} title={editing ? "ویرایش سابقه" : "ثبت هزینه یا سرویس"} subtitle={editing ? "تغییرات پس از ذخیره روی همین دستگاه اعمال می‌شود." : "مورد به‌صورت آفلاین روی همین دستگاه ذخیره می‌شود."} onClose={closeSheet}>
         <ChipRow>
           <ChoiceChip label="هزینه" selected={form.kind === "expense"} onPress={() => setKind("expense")} icon="receipt-text-outline" />
           <ChoiceChip label="سرویس" selected={form.kind === "service"} onPress={() => setKind("service")} icon="wrench-outline" />
@@ -369,11 +402,14 @@ export default function RecordsScreen() {
         <TextField label="تاریخ شمسی" value={form.date} onChangeText={(date) => setForm((current) => ({ ...current, date }))} placeholder="۱۴۰۵/۰۹/۲۸" helperText="سال/ماه/روز را با اسلش وارد کنید." />
         <View style={{ gap: 8 }}>
           {form.receiptUri ? <Image source={{ uri: form.receiptUri }} style={{ width: "100%", height: 150, borderRadius: 14 }} contentFit="cover" accessibilityLabel="عکس فاکتور" /> : null}
-          <AppButton label={form.receiptUri ? "تغییر عکس فاکتور" : "پیوست عکس فاکتور (اختیاری)"} icon="paperclip" tone="soft" compact onPress={() => void attachReceipt()} />
+          <View style={{ flexDirection: "row-reverse", gap: 8 }}>
+            <AppButton label={form.receiptUri ? "عکس جدید با دوربین" : "دوربین"} icon="camera-outline" tone="soft" compact onPress={() => void attachReceipt("camera")} style={{ flex: 1 }} />
+            <AppButton label={form.receiptUri ? "تغییر از بایگانی" : "بایگانی"} icon="image-outline" tone="soft" compact onPress={() => void attachReceipt("gallery")} style={{ flex: 1 }} />
+          </View>
         </View>
         <TextField label="یادداشت (اختیاری)" value={form.note} onChangeText={(note) => setForm((current) => ({ ...current, note }))} placeholder="توضیح کوتاه" multiline />
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        <AppButton label="ذخیرهٔ سابقه" icon="check" onPress={saveEntry} />
+        <AppButton label={editing ? "ذخیرهٔ تغییرات" : "ذخیرهٔ سابقه"} icon="check" onPress={saveEntry} />
       </Sheet>
 
       <ConfirmSheet

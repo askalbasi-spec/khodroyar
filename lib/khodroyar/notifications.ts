@@ -1,7 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
-import { planAlarmTimes, type AlarmOptions } from "./alarm-plan";
+import { isCriticalReminder, planAlarmTimes, type AlarmOptions } from "./alarm-plan";
 import type { VehicleReminder } from "./types";
 
 export interface ScheduledReminder {
@@ -17,6 +17,7 @@ export function setAlarmOptions(next: AlarmOptions): void {
 
 const isMobile = () => Platform.OS === "android" || Platform.OS === "ios";
 export const ALARM_CHANNEL = "khodroyar-alarm-v2";
+export const EMERGENCY_CHANNEL = "khodroyar-emergency-v1";
 
 async function ensureChannelAndPermission(): Promise<boolean> {
   if (Platform.OS === "android") {
@@ -34,9 +35,38 @@ async function ensureChannelAndPermission(): Promise<boolean> {
       },
     });
   }
+  if (Platform.OS === "android") {
+    await Notifications.setNotificationChannelAsync(EMERGENCY_CHANNEL, {
+      name: "هشدار اضطراری",
+      description: "معاینهٔ فنی، بیمه، تسمهٔ تایم، ترمز و هر موردی که ایمنی را تهدید می‌کند",
+      importance: Notifications.AndroidImportance.MAX,
+      sound: "default",
+      vibrationPattern: [0, 800, 300, 800, 300, 1200],
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      enableLights: true,
+      lightColor: "#E53935",
+      bypassDnd: true,
+      audioAttributes: {
+        usage: Notifications.AndroidAudioUsage.ALARM,
+        contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+      },
+    });
+  }
   let permission = await Notifications.getPermissionsAsync();
   if (!permission.granted) permission = await Notifications.requestPermissionsAsync();
   return permission.granted;
+}
+
+function emergencyTitle(lead: number): string {
+  if (lead < 0) return "🚨 اضطراری: موعد گذشته است";
+  if (lead === 0) return "🚨 اضطراری: موعد امروز است";
+  return `🚨 هشدار: ${lead.toLocaleString("fa-IR")} روز تا موعد`;
+}
+
+function emergencyBody(title: string, vehicle: string, lead: number): string {
+  if (lead < 0) return `«${title}» برای ${vehicle} ${Math.abs(lead).toLocaleString("fa-IR")} روز عقب افتاده است. رانندگی بدون آن می‌تواند خطرناک یا خلاف باشد؛ هرچه زودتر اقدام کنید.`;
+  if (lead === 0) return `امروز موعد «${title}» برای ${vehicle} است. همین امروز اقدام کنید.`;
+  return `«${title}» برای ${vehicle} نزدیک است. برای جلوگیری از خطر یا جریمه از همین حالا برنامه‌ریزی کنید.`;
 }
 
 export async function scheduleDateReminder(
@@ -45,7 +75,8 @@ export async function scheduleDateReminder(
   enabled = true,
 ): Promise<ScheduledReminder> {
   if (!enabled || !reminder.dueDate || !isMobile()) return { permissionGranted: false };
-  const plans = planAlarmTimes(reminder.dueDate, options);
+  const critical = isCriticalReminder(reminder);
+  const plans = planAlarmTimes(reminder.dueDate, options, Date.now(), critical);
   if (plans.length === 0) return { permissionGranted: false };
   try {
     if (!(await ensureChannelAndPermission())) return { permissionGranted: false };
@@ -53,13 +84,13 @@ export async function scheduleDateReminder(
     for (const plan of plans) {
       const id = await Notifications.scheduleNotificationAsync({
         content: {
-          title: plan.lead === 0 ? "⏰ موعد امروز خودرو" : `⏰ ${plan.lead.toLocaleString("fa-IR")} روز تا موعد`,
-          body: plan.lead === 0 ? `موعد «${reminder.title}» برای ${vehicleName} امروز است.` : `«${reminder.title}» برای ${vehicleName} نزدیک است.`,
+          title: critical ? emergencyTitle(plan.lead) : plan.lead === 0 ? "⏰ موعد امروز خودرو" : `⏰ ${plan.lead.toLocaleString("fa-IR")} روز تا موعد`,
+          body: critical ? emergencyBody(reminder.title, vehicleName, plan.lead) : plan.lead === 0 ? `موعد «${reminder.title}» برای ${vehicleName} امروز است.` : `«${reminder.title}» برای ${vehicleName} نزدیک است.`,
           data: { reminderId: reminder.id },
           sound: "default",
           priority: Notifications.AndroidNotificationPriority.MAX,
         },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: plan.date, channelId: ALARM_CHANNEL },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: plan.date, channelId: critical ? EMERGENCY_CHANNEL : ALARM_CHANNEL },
       });
       ids.push(id);
     }
@@ -88,13 +119,13 @@ export async function notifyKmDue(reminder: VehicleReminder, vehicleName: string
     if (!(await ensureChannelAndPermission())) return false;
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: overdue ? "⏰ موعد کیلومتری رسید" : "⏰ نزدیک موعد کیلومتری",
-        body: `«${reminder.title}» برای ${vehicleName} ${overdue ? "به کیلومتر سررسید رسیده است." : "رو به سررسید است."}`,
+        title: isCriticalReminder(reminder) ? (overdue ? "🚨 اضطراری: موعد کیلومتری رسید" : "🚨 هشدار: نزدیک موعد کیلومتری") : overdue ? "⏰ موعد کیلومتری رسید" : "⏰ نزدیک موعد کیلومتری",
+        body: `«${reminder.title}» برای ${vehicleName} ${overdue ? "به کیلومتر سررسید رسیده است." : "رو به سررسید است."}${isCriticalReminder(reminder) ? " این مورد به ایمنی مربوط است؛ دیر نکنید." : ""}`,
         data: { reminderId: reminder.id },
         sound: "default",
         priority: Notifications.AndroidNotificationPriority.MAX,
       },
-      trigger: Platform.OS === "android" ? { channelId: ALARM_CHANNEL } : null,
+      trigger: Platform.OS === "android" ? { channelId: isCriticalReminder(reminder) ? EMERGENCY_CHANNEL : ALARM_CHANNEL } : null,
     });
     return true;
   } catch {

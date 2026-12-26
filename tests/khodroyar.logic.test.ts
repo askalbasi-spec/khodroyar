@@ -233,3 +233,36 @@ describe("store entitlements", () => {
     expect(countPhotos({ entries: [{ receiptUri: "a" }, {}], events: [{ photoUri: "b" }, {}] })).toBe(2);
   });
 });
+
+import { isCriticalReminder, planAlarmTimes as planTimes } from "../lib/khodroyar/alarm-plan";
+import { buildReportItems, reportItemRows, reportItemsTotal } from "../lib/khodroyar/report";
+
+describe("emergency alarms and unified report", () => {
+  it("detects critical reminders", () => {
+    expect(isCriticalReminder({ title: "تمدید بیمه شخص ثالث" })).toBe(true);
+    expect(isCriticalReminder({ title: "معاینه فنی" })).toBe(true);
+    expect(isCriticalReminder({ title: "تعویض تسمهٔ تایم", templateId: "timing-belt" })).toBe(true);
+    expect(isCriticalReminder({ title: "تعویض فیلتر هوا", templateId: "air-filter" })).toBe(false);
+  });
+  it("critical plan has many leads and overdue follow-ups", () => {
+    const now = Date.parse("2026-01-01T00:00:00");
+    const normal = planTimes("2026-03-01", { hour: 9, leadDays: 1 }, now, false);
+    const critical = planTimes("2026-03-01", { hour: 9, leadDays: 1 }, now, true);
+    expect(normal).toHaveLength(2);
+    expect(critical.length).toBe(10);
+    expect(critical.some((p) => p.lead === -1)).toBe(true);
+  });
+  it("merges entries, events and reminders with filters", () => {
+    const data = {
+      entries: [{ id: "e1", vehicleId: "v1", kind: "expense" as const, title: "بنزین", category: "سوخت", amount: 100, date: "2026-02-01", odometer: 10 }],
+      events: [{ id: "ev1", vehicleId: "v2", kind: "accident" as const, title: "تصادف", date: "2026-02-05", cost: 500, plans: [], createdAt: "x" }],
+      reminders: [{ id: "r1", vehicleId: "v1", kind: "date" as never, title: "معاینه فنی", dueDate: "2026-03-01", done: false }],
+    };
+    expect(buildReportItems(data, {})).toHaveLength(3);
+    expect(buildReportItems(data, { vehicleId: "v1" })).toHaveLength(2);
+    expect(buildReportItems(data, { sources: ["event"] })).toHaveLength(1);
+    const items = buildReportItems(data, { vehicleId: "all" });
+    expect(reportItemsTotal(items)).toBe(600);
+    expect(reportItemRows(items, [{ id: "v1", name: "پراید" } as never])[0]).toHaveLength(8);
+  });
+});

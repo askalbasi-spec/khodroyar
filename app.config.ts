@@ -89,6 +89,7 @@ const config: ExpoConfig = {
     "expo-notifications",
     "expo-sharing",
     "expo-document-picker",
+    ["expo-image-picker", { cameraPermission: "برای عکس‌گرفتن از فاکتور و رویداد به دوربین نیاز است.", photosPermission: false, microphonePermission: false }],
     // مخزن‌های Maven، کلید تپسل، خاموش‌کردن RTL خودکار سیستم و allowBackup=false
     ["./plugins/withBazaarAndTapsell", { tapsellAppKey: process.env.TAPSELL_APP_KEY ?? "" }],
     [

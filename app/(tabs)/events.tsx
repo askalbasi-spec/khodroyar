@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/khodroyar/text";
 import { AppButton, AppIcon, Card, ChoiceChip, ChipRow, ConfirmSheet, EmptyState, IconButton, Notice, PageHeader, ScreenShell, Sheet, StatusBadge, TextField, usePalette, type KhodroyarIconName } from "@/components/khodroyar/ui";
 import { EVENT_KINDS, eventKindInfo, flattenPlans, planProgress, planStatus, sortPlans } from "@/lib/khodroyar/events";
-import { pickEventPhoto, removeDocumentFile } from "@/lib/khodroyar/files";
+import { captureEventPhoto, pickEventPhoto, removeDocumentFile } from "@/lib/khodroyar/files";
 import { formatJalaliDate, formatKilometers, formatMoney, jalaliInputForDate, localDateToIso, normalizeDigits, parseIntegerInput, parseJalaliDate } from "@/lib/khodroyar/format";
 import { cancelLocalReminder, scheduleDateReminder } from "@/lib/khodroyar/notifications";
 import type { Palette } from "@/lib/khodroyar/palette";
@@ -91,10 +91,11 @@ export default function EventsScreen() {
     if (form.photoUri && form.photoUri !== editing?.photoUri) removeDocumentFile(form.photoUri);
     setFormOpen(false);
   };
-  const attachPhoto = async () => {
+  const attachPhoto = async (source: "camera" | "gallery") => {
     if (!form.photoUri && !canAddWithin(FREE_LIMITS.photos, countPhotos(data), isPro)) { setPhotoLimit(true); return; }
     try {
-      const uri = await pickEventPhoto(form.photoUri && form.photoUri !== editing?.photoUri ? form.photoUri : undefined);
+      const previous = form.photoUri && form.photoUri !== editing?.photoUri ? form.photoUri : undefined;
+      const uri = await (source === "camera" ? captureEventPhoto(previous) : pickEventPhoto(previous));
       if (uri) setForm((current) => ({ ...current, photoUri: uri }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "انتخاب تصویر انجام نشد.");
@@ -268,7 +269,10 @@ export default function EventsScreen() {
         <TextField label="محل (اختیاری)" value={form.location} onChangeText={(location) => setForm((c) => ({ ...c, location }))} />
         <TextField label="توضیحات (اختیاری)" value={form.note} onChangeText={(note) => setForm((c) => ({ ...c, note }))} multiline />
         {form.photoUri ? <Image source={{ uri: form.photoUri }} style={styles.photo} contentFit="cover" /> : null}
-        <AppButton label={form.photoUri ? "تغییر عکس" : "پیوست عکس (اختیاری)"} icon="paperclip" tone="soft" compact onPress={() => void attachPhoto()} />
+        <View style={{ flexDirection: "row-reverse", gap: 8 }}>
+          <AppButton label={form.photoUri ? "عکس جدید با دوربین" : "دوربین"} icon="camera-outline" tone="soft" compact onPress={() => void attachPhoto("camera")} style={{ flex: 1 }} />
+          <AppButton label={form.photoUri ? "تغییر از بایگانی" : "بایگانی"} icon="image-outline" tone="soft" compact onPress={() => void attachPhoto("gallery")} style={{ flex: 1 }} />
+        </View>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <AppButton label={editing ? "ذخیرهٔ تغییرات" : "ثبت رویداد"} icon="check" onPress={save} />
       </Sheet>

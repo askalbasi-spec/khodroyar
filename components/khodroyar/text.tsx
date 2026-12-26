@@ -6,7 +6,7 @@ import { StyleSheet, Text as RNText, type TextProps, type TextStyle } from "reac
  * اندازهٔ فونت‌ها با ضریب FONT_SCALE تنظیم می‌شود و بزرگ‌شدن فونت سیستم محدود است تا چیدمان نشکند.
  */
 export const FONT_REGULAR = "Plex_400Regular";
-export const FONT_SCALE = 1.2;
+export const FONT_SCALE = 1.26;
 const FAMILY_BY_WEIGHT: Record<string, string> = {
   "100": "Plex_400Regular", "200": "Plex_400Regular", "300": "Plex_400Regular",
   "400": "Plex_400Regular", normal: "Plex_400Regular",

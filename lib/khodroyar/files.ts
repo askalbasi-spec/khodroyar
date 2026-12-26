@@ -1,4 +1,5 @@
 import * as DocumentPicker from "expo-document-picker";
+import * as ImagePicker from "expo-image-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -127,3 +128,21 @@ export const pickReceiptPhoto = (previousUri?: string) => pickImageInto("receipt
 
 /** عکس رویداد (مثلاً صحنهٔ تصادف) را در پوشهٔ خصوصی اپ کپی می‌کند. */
 export const pickEventPhoto = (previousUri?: string) => pickImageInto("events", previousUri);
+
+/** عکس را مستقیم با دوربین می‌گیرد و در پوشهٔ خصوصی اپ ذخیره می‌کند. */
+async function captureImageInto(folder: string, previousUri?: string): Promise<string | null> {
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) throw new Error("اجازهٔ دوربین داده نشد. از تنظیمات گوشی، دسترسی دوربین را برای خودرویار روشن کنید.");
+  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.7, allowsEditing: false });
+  if (result.canceled || !result.assets[0]) return null;
+  const asset = result.assets[0];
+  const dir = new Directory(Paths.document, folder);
+  if (!dir.exists) dir.create();
+  const target = new File(dir, `${Date.now().toString(36)}.jpg`);
+  new File(asset.uri).copy(target);
+  if (previousUri) removeDocumentFile(previousUri);
+  return target.uri;
+}
+
+export const captureReceiptPhoto = (previousUri?: string) => captureImageInto("receipts", previousUri);
+export const captureEventPhoto = (previousUri?: string) => captureImageInto("events", previousUri);

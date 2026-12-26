@@ -56,7 +56,6 @@ function AppChrome() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="documents" />
         <Stack.Screen name="profile" />
-        <Stack.Screen name="report" />
         <Stack.Screen name="store" />
         <Stack.Screen name="oauth/callback" />
       </Stack>

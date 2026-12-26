@@ -29,6 +29,7 @@ type GarageStore = {
   updateVehicle: (id: string, input: VehicleInput) => void;
   deleteVehicle: (id: string) => void;
   addEntry: (input: EntryInput) => string;
+  updateEntry: (id: string, input: EntryInput) => void;
   deleteEntry: (id: string) => void;
   addReminder: (input: ReminderInput) => void;
   updateReminder: (id: string, patch: Partial<VehicleReminder>) => void;
@@ -264,6 +265,13 @@ export function KhodroyarProvider({ children }: { children: React.ReactNode }) {
     commit((current) => ({ ...current, vehicles: current.vehicles.map((vehicle) => vehicle.id === input.vehicleId && input.odometer > vehicle.currentKm ? { ...vehicle, currentKm: input.odometer } : vehicle), entries: [{ ...input, id }, ...current.entries] }));
     return id;
   }, [commit]);
+  const updateEntry = useCallback((id: string, input: EntryInput) => {
+    commit((current) => ({
+      ...current,
+      vehicles: current.vehicles.map((vehicle) => vehicle.id === input.vehicleId && input.odometer > vehicle.currentKm ? { ...vehicle, currentKm: input.odometer } : vehicle),
+      entries: current.entries.map((entry) => entry.id === id ? { ...entry, ...input, id, sample: false, updatedAt: new Date().toISOString() } : entry),
+    }));
+  }, [commit]);
   const deleteEntry = useCallback((id: string) => commit((current) => ({ ...current, entries: current.entries.filter((entry) => entry.id !== id) })), [commit]);
   const addEvent = useCallback((input: EventInput) => {
     const id = makeId("event");
@@ -335,7 +343,7 @@ export function KhodroyarProvider({ children }: { children: React.ReactNode }) {
   }, [commit]);
 
   const hasSampleData = data.vehicles.some((item) => item.sample) || data.entries.some((item) => item.sample) || data.reminders.some((item) => item.sample) || data.documents.some((item) => item.sample);
-  const value = useMemo<GarageStore>(() => ({ data, hydrated, hasSampleData, preferences, familyLink, syncStatus, storageError, dismissStorageError, addVehicle, updateVehicle, deleteVehicle, addEntry, deleteEntry, addReminder, updateReminder, deleteReminder, addDocument, updateDocument, deleteDocument, addEvent, updateEvent, deleteEvent, replaceData, setNotificationsEnabled, updatePreferences, connectFamily, disconnectFamily, syncNow, clearSampleData }), [data, hydrated, hasSampleData, preferences, familyLink, syncStatus, storageError, dismissStorageError, addVehicle, updateVehicle, deleteVehicle, addEntry, deleteEntry, addReminder, updateReminder, deleteReminder, addDocument, updateDocument, deleteDocument, addEvent, updateEvent, deleteEvent, replaceData, setNotificationsEnabled, updatePreferences, connectFamily, disconnectFamily, syncNow, clearSampleData]);
+  const value = useMemo<GarageStore>(() => ({ data, hydrated, hasSampleData, preferences, familyLink, syncStatus, storageError, dismissStorageError, addVehicle, updateVehicle, deleteVehicle, addEntry, updateEntry, deleteEntry, addReminder, updateReminder, deleteReminder, addDocument, updateDocument, deleteDocument, addEvent, updateEvent, deleteEvent, replaceData, setNotificationsEnabled, updatePreferences, connectFamily, disconnectFamily, syncNow, clearSampleData }), [data, hydrated, hasSampleData, preferences, familyLink, syncStatus, storageError, dismissStorageError, addVehicle, updateVehicle, deleteVehicle, addEntry, updateEntry, deleteEntry, addReminder, updateReminder, deleteReminder, addDocument, updateDocument, deleteDocument, addEvent, updateEvent, deleteEvent, replaceData, setNotificationsEnabled, updatePreferences, connectFamily, disconnectFamily, syncNow, clearSampleData]);
   return <GarageStoreContext.Provider value={value}>{children}</GarageStoreContext.Provider>;
 }
 

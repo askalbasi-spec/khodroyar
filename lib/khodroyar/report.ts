@@ -1,5 +1,6 @@
 import { formatJalaliDate, toPersianDigits } from "./format";
-import type { EntryKind, Vehicle, VehicleEntry } from "./types";
+import { eventKindInfo } from "./events";
+import type { EntryKind, LocalGarageData, Vehicle, VehicleEntry } from "./types";
 
 export interface EntryFilter {
   vehicleId?: string;
@@ -176,4 +177,76 @@ th{background:#E2F2EB}.n{white-space:nowrap}.t{margin-top:12px;font-weight:700}<
 <table><thead><tr>${REPORT_HEADERS.map((h) => `<th>${h}</th>`).join("")}</tr></thead>
 <tbody>${body || `<tr><td colspan="${REPORT_HEADERS.length}">موردی با این فیلترها پیدا نشد.</td></tr>`}</tbody></table>
 <p class="t">تعداد: ${xmlEscape(toPersianDigits(String(rows.length)))} · جمع کل: ${xmlEscape(toPersianDigits(total.toLocaleString("en-US")))} تومان</p></body></html>`;
+}
+
+
+// ---------- گزارش یکپارچه: هزینه، سرویس، رویداد و موعد ----------
+export type ReportSource = "expense" | "service" | "event" | "reminder";
+
+export const SOURCE_LABEL: Record<ReportSource, string> = { expense: "هزینه", service: "سرویس", event: "رویداد", reminder: "موعد" };
+
+export interface ReportItem {
+  id: string;
+  source: ReportSource;
+  /** تاریخ میلادی ISO؛ موعد کیلومتری تاریخ ندارد. */
+  date: string;
+  vehicleId: string;
+  title: string;
+  category: string;
+  amount: number;
+  odometer?: number;
+  note?: string;
+}
+
+export interface ReportFilter {
+  vehicleId?: string;
+  /** خالی یا undefined یعنی همهٔ انواع */
+  sources?: ReportSource[];
+  category?: string;
+  from?: string;
+  to?: string;
+  query?: string;
+}
+
+export function buildReportItems(data: Pick<LocalGarageData, "entries" | "reminders"> & { events?: LocalGarageData["events"] }, filter: ReportFilter): ReportItem[] {
+  const items: ReportItem[] = [];
+  for (const entry of data.entries) {
+    if (entry.sample) continue;
+    items.push({ id: entry.id, source: entry.kind === "service" ? "service" : "expense", date: entry.date, vehicleId: entry.vehicleId, title: entry.title, category: entry.category, amount: entry.amount, odometer: entry.odometer, note: entry.note });
+  }
+  for (const event of data.events ?? []) {
+    items.push({ id: event.id, source: "event", date: event.date, vehicleId: event.vehicleId, title: event.title, category: eventKindInfo(event.kind).label, amount: event.cost ?? 0, odometer: event.odometer, note: [event.location, event.note].filter(Boolean).join(" · ") || undefined });
+  }
+  for (const reminder of data.reminders) {
+    if (reminder.sample) continue;
+    items.push({ id: reminder.id, source: "reminder", date: reminder.dueDate ?? "", vehicleId: reminder.vehicleId, title: reminder.title, category: reminder.done ? "انجام‌شده" : "در انتظار", amount: 0, odometer: reminder.dueKm, note: reminder.dueKm !== undefined && !reminder.dueDate ? "موعد کیلومتری" : undefined });
+  }
+  const query = filter.query?.trim().toLowerCase();
+  const sources = filter.sources && filter.sources.length > 0 ? filter.sources : null;
+  return items
+    .filter((item) => !filter.vehicleId || filter.vehicleId === "all" || item.vehicleId === filter.vehicleId)
+    .filter((item) => !sources || sources.includes(item.source))
+    .filter((item) => !filter.category || filter.category === "all" || item.category === filter.category)
+    .filter((item) => !filter.from || (item.date !== "" && item.date >= filter.from))
+    .filter((item) => !filter.to || (item.date !== "" && item.date <= filter.to))
+    .filter((item) => !query || `${item.title} ${item.category} ${item.note ?? ""}`.toLowerCase().includes(query))
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+}
+
+export function reportItemRows(items: ReportItem[], vehicles: Vehicle[]): Cell[][] {
+  const names = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle.name]));
+  return items.map((item) => [
+    item.date ? formatJalaliDate(item.date) : "—",
+    names.get(item.vehicleId) ?? "",
+    SOURCE_LABEL[item.source],
+    item.title,
+    item.category,
+    item.amount,
+    item.odometer ?? "",
+    item.note ?? "",
+  ]);
+}
+
+export function reportItemsTotal(items: ReportItem[]): number {
+  return items.reduce((sum, item) => sum + (item.amount > 0 ? item.amount : 0), 0);
 }
